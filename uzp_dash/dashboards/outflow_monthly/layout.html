@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Зарплатные проекты · Отток по месяцам</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111722;color:#edf2fa;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1740px;margin:auto;padding:clamp(14px,3vw,50px)}h1{font-size:clamp(25px,3vw,42px);margin:0 0 14px}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}a,summary{color:#aaceff}nav a{border:1px solid #41516a;border-radius:6px;padding:7px 13px;text-decoration:none}a[aria-current]{background:#304366;color:white;border-color:#84adff}section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}section[hidden]{display:none}article{background:#1b2434;border:1px solid #374660;border-radius:18px;padding:clamp(12px,1.5vw,26px);min-width:0}h2{font-size:clamp(20px,2vw,28px);margin:0 0 20px}h3{font-size:16px;margin:22px 0 6px}p,summary{margin:8px 0}p,th{color:#b7c4d8}b{color:#f6cc83}.metric{border-top:1px solid #40506a;padding:10px 0}.metric h3{margin:0;color:#bfcbdd}.metric strong{font-size:clamp(28px,3vw,45px);letter-spacing:-.04em}.metric span{float:right;margin-top:18px;color:#c3d0e5}table{border-collapse:collapse;width:100%;font-size:clamp(12px,.95vw,16px)}td,th{text-align:right;padding:7px 4px;overflow-wrap:anywhere}td:first-child,th:first-child{text-align:left}th{font-weight:550}tbody tr:nth-child(odd){background:#253147}summary{cursor:pointer}footer{margin-top:18px;color:#b7c4d8}a:focus-visible,summary:focus-visible{outline:2px solid #ffd784}@media(max-width:950px){section{grid-template-columns:1fr}}@media print{section,section[hidden]{display:grid;break-before:page}nav{display:none}}
+</style>
+<main><h1>Зарплатные проекты / Отток{{sample}}</h1><nav aria-label="Экраны отчёта">{{nav}}</nav>
+{{panels}}
+<footer><details><summary>Как читать показатели</summary><p>В каждой колонке — клиенты месяца ухода. B2B включает строки с уходом от трёх ФЛ в одном ГОСБ и ИНН. Сравнение г/г — с тем же месяцем прошлого года. Периметр — ГОСБ из справочника территориальных банков, включая аппаратные ГОСБ. Центральный аппарат исключён. Прочерк означает отсутствие базы для расчёта.</p>
+<p>Воронка построена по B2B. ЮЛ — число различных ИНН на этапе. Задачу «Отток» связываем с тем же ИНН и ГОСБ в месяц ухода или в следующий. Отработка означает закрытие задачи, возврат определяется по витрине возвратов. Частичный возврат оставляет организацию и в вернувшихся, и в остатке. Роли считаются отдельно и могут пересекаться.</p>
+<p>Доля причины — от ФЛ с известной причиной, процент возврата — внутри причины. Доля ведомства — от B2B в РГС, отрасли и холдинга — от B2B вне РГС, ТБ и ГОСБ — от всего B2B. Повторный отток относится к организации в том же ГОСБ. Число ФЛ в этом топе — новый отток.</p></details></footer></main>
+<script>
+const links = [...document.querySelectorAll('nav a')];
+function selectScreen(){
+  const active = links.find(a => a.hash === location.hash) || links[0];
+  for(const link of links){
+    document.querySelector(link.hash).hidden = link !== active;
+    if(link === active) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+}
+addEventListener('hashchange',selectScreen);
+selectScreen();
+</script></html>
