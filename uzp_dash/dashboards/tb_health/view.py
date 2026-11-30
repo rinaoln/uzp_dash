@@ -21,6 +21,7 @@ from ...render import page
 from ...render import veil
 from ... import progress
 from . import analyze, bank, outflow_view, prompts, queries, segments, snapshot, visual
+from .compact import compact_report
 from .freshness import orgs_snapshot
 
 SEG_ORDER = segments.ORDER   # короткие названия сегментов (КСБ, РГС, …)
@@ -254,7 +255,7 @@ def build(ctx: Context) -> str:
             f'отчёт обновлён {datetime.now():%d.%m.%Y, %H:%M}{lag_txt}')
     if b.fc_stats.get("pipeline_available") is False:
         meta += " · Нет доступа к планам сделок. Оценка пайплайна недоступна."
-    return page(
+    html = page(
         title=TITLE,
         subtitle=SUBTITLE,
         meta=meta,
@@ -300,6 +301,7 @@ def build(ctx: Context) -> str:
               f'<script>{_asset("tour.js.txt")}</script>'
               f'{_WHATS_NEW_JS}'),
     )
+    return compact_report(html, TITLE)
 
 
 def _data_lag(ref_closed: str) -> int:
