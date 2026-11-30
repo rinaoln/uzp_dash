@@ -69,8 +69,13 @@ def top(rows, field):
     return table(("Организация", "ГОСБ", "ФЛ"), items)
 
 
+def bar(value, total, color):
+    width = min(100, 100 * value / total) if total and value is not None else 0
+    return f'<div aria-hidden="true" class="track {color}"><i style="width:{width:.2f}%"></i></div>'
+
+
 def overview(rows, previous, available):
-    result = []
+    metrics, goals = [], []
     for label, kind, target in (("Общий отток", None, None), ("B2B", "B2B", O.RETURN_TARGET),
                                  ("1–2 получателя", "B2C", O.RETURN_TARGET_B2C)):
         part = [r for r in rows if kind is None or r["kind"] == kind]
@@ -78,12 +83,22 @@ def overview(rows, previous, available):
         gone = volume(part)
         delta = O.change(gone, volume(old) if available else None)["percent"]
         change = "—" if delta is None else f"{delta:+.1f}%".replace(".", ",")
-        result.append(f'<div class="metric"><h3>{label} · ФЛ</h3><strong>{num(gone)}</strong>'
-                      f'<span>{change} г/г</span></div>')
+        tone = "" if not delta else ("good" if delta < 0 else "bad")
+        metrics.append(f'<div class="metric"><h3>{label} · ФЛ</h3><strong>{num(gone)}</strong>'
+                       f'<b class="{tone}" title="К тому же месяцу прошлого года">{change}</b></div>')
         if target:
             returned = volume(part, "returned") if returns_known(part) else None
-            result.append(f'<p>Возврат <b>{pct(returned, gone)}</b> · цель {pct(target,1)}</p>')
-    return "".join(result)
+            color = "green" if returned is not None and returned >= target * gone else "amber"
+            goals.append(f'<div class="goal"><b>{label}</b><b>{pct(returned,gone)} / {target:.0%}</b></div>'
+                         + bar(returned, target * gone, color))
+    badges = []
+    for name, part in sorted(group([r for r in rows if r["kind"] == "B2B"], "seg").items()):
+        color = ""
+        if returns_known(part):
+            color = "good" if volume(part, "returned") >= O.RETURN_TARGET * volume(part) else "bad"
+        badges.append(f'<span class="{color}" title="Возврат B2B · {pct(volume(part,"returned"),volume(part)) if color else "—"}">{escape(name)}</span>')
+    return ("".join(metrics) + '<div class="goals"><h3>Возврат / план</h3>' + "".join(goals)
+            + '</div><div class="badges">' + "".join(badges) + "</div>")
 
 
 def returns_known(rows):
@@ -105,48 +120,74 @@ def roles_table(rows, known):
                 worked[name].append(r)
     mass = {"РН по Сервису", "СЗП", "МЗП"}
     leads = {"РН", "НО", "НУ", "ДУ", "ЗУПР РБ", "УПР", "ЗАМУПР", "ЗАМПРЕД", "ИД"}
-    boxes = []
-    for label, selected in (("Массовые", mass), ("Руководители", leads), ("Все", set(by_role))):
+    boxes, buttons = [], []
+    for label, selected in (("Все", set(by_role)), ("Массовые", mass), ("Рук", leads)):
         items = []
         for role in sorted(selected & by_role.keys()):
             part = by_role[role]
             returned = volume(part, "returned") if known else None
             items.append((O.ROLE_LABEL.get(role, role), num(volume(part)), num(volume(worked[role])),
                           num(returned), pct(returned, volume(part))))
-        boxes.append(f'<details{" open" if label == "Массовые" else ""}><summary>{label}</summary>'
-                     + table(("Роль", "Выст. ФЛ", "Отраб.", "Вернули", "%"), items) + "</details>")
-    return "".join(boxes)
+        active = label == "Массовые"
+        buttons.append(f'<button type="button" data-role="{label}" aria-pressed="{str(active).lower()}">{label}</button>')
+        boxes.append(f'<div data-group="{label}"{"" if active else " hidden"}>'
+                     + table(("Роль", "Выст. ФЛ", "Отраб.", "Вернули", "%"), items) + "</div>")
+    return ('<div class="roles"><header><h3>Эффективность роли</h3><div>' + "".join(buttons)
+            + "</div></header>" + "".join(boxes) + "</div>")
 
 
 def closed(task):
     return O._truth(task.get("is_task_closed")) or O._truth(task.get("is_task_closed_success"))
 
 
-def operations(rows, tasks_ok):
-    known = returns_known(rows)
-    if not tasks_ok:
-        return '<p>Срез задач недоступен.</p>'
+def funnel(rows, known, compact=False):
     covered = [r for r in rows if r["out_tasks"]]
     worked = [r for r in covered if any(closed(t) for t in r["out_task_list"])]
-    funnel = [("Для отработки", pair(rows)), ("Выставлено", pair(covered)),
-              ("Отработано", pair(worked))]
-    for label, part in (("Возвращено из выставленных", covered), ("Возвращено всего", rows)):
-        funnel.append((label, pair([r for r in part if r["returned"]], "returned") if known else "—"))
+    stages = [("Для отработки", rows, "gone"), ("Выставлено", covered, "gone"),
+              ("Отработано", worked, "gone"), ("Возвращено из выставленных", covered, "returned")]
+    if not compact:
+        stages.append(("Возвращено всего", rows, "returned"))
+    result = ['<h3>Покрытие задачами <small>ЮЛ / ФЛ</small></h3>']
+    for i, (label, part, field) in enumerate(stages):
+        subset = [r for r in part if r[field] > 0]
+        ok = field != "returned" or known
+        result.append(f'<div class="stage"><span>{label}</span><b>{pair(subset, field) if ok else "—"}</b>'
+                      + bar(volume(subset, field) if ok else None, volume(rows),
+                            "green" if compact else ("blue" if i == 0 else "amber")) + "</div>")
+    return "".join(result)
+
+
+def reason_block(rows, known):
     reasons = group([r for r in rows if r["reason_known"]], "reason")
     base = sum(volume(p) for p in reasons.values())
     breakdown = [(reason, pct(volume(part), base), pct(volume(part, "returned"), volume(part)) if known else "—")
                  for reason, part in sorted(reasons.items(), key=lambda x: -volume(x[1]))]
+    more = ('<details><summary>Остальные причины</summary>' + table(("Причина", "Доля", "Возврат"), breakdown[3:])
+            + "</details>") if len(breakdown) > 3 else ""
+    return ('<div class="reasons"><h3>Причины</h3>' + table(("Причина", "Доля ФЛ", "Возврат"), breakdown[:3])
+            + more + f'<small>Без причины — {num(volume(rows)-base)} ФЛ</small></div>')
+
+
+def operations(rows, tasks_ok):
+    known = returns_known(rows)
+    if not tasks_ok:
+        return '<p>Срез задач недоступен.</p>'
     promise = quality_rows(rows, reason_quality.PROMISED)
     missing = [r for r in promise if r["kept"] > 0]
     confirmed = quality_rows(rows, reason_quality.CONFIRMED)
-    quality = [("К возврату", pair(promise)), ("Вернулись", pair([r for r in promise if r["returned"]], "returned") if known else "—"),
-               ("Обещали, но не вернули", pair(missing, "kept") if known else "—"),
-               ("Вернулись в подтверждённом оттоке", pair([r for r in confirmed if r["returned"]], "returned") if known else "—")]
-    return ("<h3>Покрытие задачами</h3>" + table(("Этап", "ЮЛ / ФЛ"), funnel)
-            + "<h3>Причины</h3>" + table(("Причина", "Доля ФЛ¹", "Возврат"), breakdown)
-            + f"<p>¹ Среди ФЛ с известной причиной. Без причины — {num(volume(rows)-base)} ФЛ.</p>"
-            + "<h3>Качество работы</h3>" + table(("Результат", "ЮЛ / ФЛ"), quality)
-            + "<h3>Эффективность роли</h3>" + roles_table(rows, known))
+    returned = [r for r in promise if r["returned"]]
+    quality = [("К возврату", pair(promise)), ("Вернулись", pair(returned, "returned") if known else "—"),
+               ("%", pct(volume(returned,"returned"),volume(promise)) if known else "—"),
+               ("Осталось", pair(missing,"kept") if known else "—")]
+    quality_grid = "".join(f"<div><small>{title}</small><b>{value}</b></div>" for title,value in quality)
+    return (funnel(rows, known) + reason_block(rows, known)
+            + '<h3>Качество работы с задачами</h3>'
+            + f'<strong class="quality">{pair(missing,"kept") if known else "—"}</strong>'
+            + '<small>ЮЛ / ФЛ · обещали вернуть, но не вернули</small>'
+            + f'<div class="quality-grid">{quality_grid}</div>'
+            + '<details><summary>Возврат в подтверждённом оттоке</summary>'
+            + (pair([r for r in confirmed if r["returned"]], "returned") if known else "—")
+            + ' ЮЛ / ФЛ</details>' + roles_table(rows, known))
 
 
 def focus(index, rows, previous, comparable, tasks_ok, prior):
@@ -170,17 +211,17 @@ def focus(index, rows, previous, comparable, tasks_ok, prior):
             if card["items"]:
                 first = card["items"][0]
                 concentration.append((card["title"], first["name"], num(first["gone"]), pct(first["gone"], card["total"])))
-        return ((f"<p>Отработано <b>{pct(len(worked),len(covered))}</b> выставленных ЮЛ.</p>" if tasks_ok else "<p>Срез задач недоступен.</p>")
+        return ((funnel(rows, known, compact=True) + f'<p class="callout">Фокус · Отработано <b>{pct(len(worked),len(covered))}</b> выставленных ЮЛ.</p>' if tasks_ok else "<p>Срез задач недоступен.</p>")
                 + "<h3>Отток B2B по сегментам</h3>" + grid + "<h3>Концентрация</h3>"
                 + table(("Разрез", "Лидер", "ФЛ", "Доля"), concentration))
     promise = quality_rows(rows, reason_quality.PROMISED)
     outstanding = [r for r in promise if r["kept"]]
-    headline = (f'<p>Обещали вернуть · осталось <b>{pair(outstanding,"kept")} ЮЛ / ФЛ</b></p>'
+    headline = (f'<h3>Качество работы с задачами</h3><strong class="quality">{pair(outstanding,"kept")}</strong><small>ЮЛ / ФЛ · обещали вернуть, но не вернули</small>'
                 if known and tasks_ok else "<p>Для оценки обещаний нужны срезы задач и возвратов.</p>")
     if index == 1:
-        return headline + "<h3>Отток и возврат по сегментам</h3>" + grid + "<h3>Кого вернуть в первую очередь</h3>" + (top(outstanding, "kept") if tasks_ok and known else "—")
+        return headline + "<h3>Отток и возврат по сегментам</h3>" + grid + (reason_block(rows, known) if tasks_ok else "") + "<details><summary>Кого вернуть в первую очередь</summary>" + (top(outstanding, "kept") if tasks_ok and known else "—") + "</details>"
     repeat = [r for r in rows if (r["old_gosb_id"],r["inn"]) in (prior or set())]
-    return (headline + "<h3>Топ-5 · обещали, но не вернули</h3>"
+    return (headline + (roles_table(rows, known) if tasks_ok else "") + "<h3>Топ-5 · обещали, но не вернули</h3>"
             + (top(outstanding, "kept") if tasks_ok and known else "—")
             + "<h3>Топ-5 · новый отток у организаций с возвратом по прошлому месяцу</h3>"
             + (top(repeat, "gone") if prior is not None else "<p>Нет среза возвратов за предыдущий месяц.</p>"))
@@ -203,14 +244,15 @@ def render(source, prior, demo=False):
             contents = ["<p>Нет среза оттока за месяц.</p>"] * 3
         title = month_ru(month.strftime("%m.%Y")).capitalize()
         for screen, body in zip(screens, contents):
-            screen.append(f"<article><h2>{title}</h2>{body}</article>")
+            badge = ("Отчётный", "Т−1", "Т−2")[i]
+            screen.append(f'<article><header><h2>{title}</h2><span class="period">{badge}</span></header>{body}</article>')
     labels = ("Объёмы и возврат", "Работа с задачами", "Фокусы руководителя")
     links = "".join(f'<a href="#screen-{i}">{s}</a>' for i,s in enumerate(labels))
     panels = "".join(f'<section id="screen-{i}" aria-label="{s}">{"".join(cards)}</section>'
                      for i,(s,cards) in enumerate(zip(labels,screens)))
     template = Path(__file__).with_name("layout.html").read_text(encoding="utf-8")
-    return (template.replace("{{nav}}", links).replace("{{sample}}", " · Тестовые данные" if demo else "")
-            .replace("{{panels}}", panels))
+    return (template.replace("{{css}}", Path(__file__).with_name("slides.css").read_text(encoding="utf-8")).replace("{{nav}}", links).replace("{{sample}}", " · Тестовые данные" if demo else "")
+            .replace("{{dates}}", " / ".join(month_ru(m.strftime("%m.%Y")).split()[0] for m in dates) + f" {dates[0].year}" if dates[0].year == dates[-1].year else " / ".join(month_ru(m.strftime("%m.%Y")) for m in dates)).replace("{{panels}}", panels))
 
 
 @dashboard("outflow_monthly")
