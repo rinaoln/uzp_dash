@@ -104,7 +104,20 @@ def generate_dashboard(name: str, conn: str | None = None, params: dict | None =
     """
     _ensure_loaded()
     if name not in _REGISTRY:
-        raise KeyError(f"Дэш '{name}' не найден. Доступные: {list_dashboards()}")
+        # При повторном запуске ячейки пакет мог появиться после первого
+        # обхода. Прямой импорт view работает и для папки без __init__.py.
+        if name.isidentifier():
+            importlib.invalidate_caches()
+            module = f"{__package__}.dashboards.{name}.view"
+            try:
+                importlib.import_module(module)
+            except ModuleNotFoundError as exc:
+                if exc.name not in (module, module.rsplit(".", 1)[0]):
+                    raise
+                raise KeyError(f"Не найден модуль отчёта {name}. Перенесите папку "
+                               f"uzp_dash/dashboards/{name} целиком, включая assets.") from exc
+        if name not in _REGISTRY:
+            raise KeyError(f"Дэш '{name}' не зарегистрирован. Доступные: {list_dashboards()}")
 
     progress.enable(verbose=verbose, show_sql=show_sql, show_llm=show_llm)
     config.set_contour(contour)
