@@ -5,7 +5,7 @@
 {{css}}
 </style>
 <main><header class="mast"><h1>Зарплатные проекты / Отток</h1><b id="counter">01 / 03</b></header><p id="subtitle"></p><nav aria-label="Экраны отчёта">{{nav}}</nav>
-<div class="tools"><label>Сегмент <select id="segment">{{options}}</select></label>
+<div class="tools"><label>ТБ <select id="bank">{{banks}}</select></label><label>Сегмент <select id="segment">{{options}}</select></label>
 <button type="button" id="export">Скачать Excel · топ-5 и отток 30+ ФЛ</button></div>
 {{panels}}
 <footer><details><summary>Как читать показатели</summary><p>В каждой колонке — клиенты месяца ухода. B2B включает строки с уходом от трёх ФЛ в одном ГОСБ и ИНН. Сравнение г/г — с тем же месяцем прошлого года. Периметр — ГОСБ из справочника территориальных банков, включая аппаратные ГОСБ. Центральный аппарат исключён. Прочерк означает отсутствие базы для расчёта.</p>
@@ -14,23 +14,26 @@
 {{export-data}}
 <script>{{writer}}</script>
 <script>
+const bank = document.querySelector('#bank');
 const segment = document.querySelector('#segment');
-function updateSegment(){
+function updateFilters(){
+  document.querySelectorAll('[data-bank]').forEach(panel => panel.hidden = panel.dataset.bank !== bank.value);
   document.querySelectorAll('[data-series]').forEach(panel => panel.hidden = panel.dataset.series !== segment.value);
   document.querySelectorAll('[data-segment]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.segment === segment.value)));
 }
-segment.addEventListener('change', updateSegment);
+bank.addEventListener('change', updateFilters);
+segment.addEventListener('change', updateFilters);
 document.querySelectorAll('[data-segment]').forEach(button => button.addEventListener('click', () => {
   segment.value = button.dataset.segment;
-  updateSegment();
+  updateFilters();
 }));
 let books;
 document.querySelector('#export').addEventListener('click', () => {
   if (!books) books = {{book}};
   const headers = ['Месяц ухода','ИНН','Организация','Сегмент','ГОСБ','Отток ФЛ','Возврат ФЛ','Потери ФЛ'];
   const names = ['Отток 30+ ФЛ','Топ-5 обещали вернуть','Топ-5 повторный отток'];
-  const sheets = books[segment.value].map((rows,i) => ({name:names[i], rows:[headers,...rows]}));
-  xlsxBook('Отток · ' + segment.selectedOptions[0].textContent, sheets);
+  const sheets = books[bank.value][segment.value].map((rows,i) => ({name:names[i], rows:[headers,...rows]}));
+  xlsxBook('Отток · ' + bank.selectedOptions[0].textContent + ' · ' + segment.selectedOptions[0].textContent, sheets);
 });
 const links = [...document.querySelectorAll('nav a')];
 function selectScreen(){
@@ -56,4 +59,5 @@ document.querySelectorAll('.roles').forEach(group => {
 });
 addEventListener('hashchange',selectScreen);
 selectScreen();
+updateFilters();
 </script></html>

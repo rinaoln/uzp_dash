@@ -55,7 +55,7 @@ footer{margin-top:.7em;font-size:.85em;color:var(--muted)}summary{cursor:pointer
 .client-top td{padding:.55em .45em}
 .client-top small,.client-top details{display:block;color:var(--muted);margin-top:.25em}
 .client-top summary{width:fit-content}
-.segment-body{display:contents}
+.bank-panels,.segment-body{display:contents}
 .tools{display:flex;align-items:center;justify-content:space-between;gap:.5em;flex-wrap:wrap;margin-bottom:.8em}
 .tools button,.tools select{font:inherit;padding:.35em .65em;cursor:pointer;background:var(--row);color:var(--text);border:1px solid var(--edge);border-radius:4px}
 .badges button[aria-pressed=true]{outline:2px solid var(--blue);outline-offset:1px}

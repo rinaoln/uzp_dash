@@ -58,7 +58,7 @@ def pair(rows, field="gone"):
     return f'{num(len({r["inn"] for r in rows}))} / {num(volume(rows, field))}'
 
 
-def top(rows, field):
+def top(rows, field, inn_labels=None):
     grouped = group(rows, "inn")
     ranked = sorted(grouped.items(), key=lambda item: (-volume(item[1], field), item[0]))
     items = []
@@ -72,7 +72,8 @@ def top(rows, field):
                         f'<div>{unit_text}</div></details>')
         else:
             location = f'<small>{unit_text}</small>'
-        items.append(f'<tr><td><strong>{escape(name)}</strong>{location}</td>'
+        identifier = f'<small>ИНН {inn_labels.text(inn)}</small>' if inn_labels is not None else ""
+        items.append(f'<tr><td><strong>{escape(name)}</strong>{identifier}{location}</td>'
                      f'<td>{num(volume(part, field))}</td></tr>')
     if not items:
         return '<p>Нет организаций в выборке</p>'
@@ -221,7 +222,7 @@ def operations(rows, tasks_ok):
             + ' ЮЛ / ФЛ</details>' + roles_table(rows, known))
 
 
-def focus(index, rows, previous, comparable, tasks_ok, prior):
+def focus(index, rows, previous, comparable, tasks_ok, prior, bank_id, inn_labels):
     known = returns_known(rows)
     segments = O._segments(rows, previous, comparable, known)["B2B"]["rows"]
     if index < 2:
@@ -238,13 +239,15 @@ def focus(index, rows, previous, comparable, tasks_ok, prior):
         covered = {r["inn"] for r in rows if r["out_tasks"]}
         worked = {r["inn"] for r in rows if any(closed(t) for t in r["out_task_list"])}
         concentration = []
-        for card in O._cards(rows, None):
+        for card in O._cards(rows, bank_id):
             if card["items"]:
                 first = card["items"][0]
                 concentration.append((card["title"], first["name"], num(first["gone"]), pct(first["gone"], card["total"])))
         return ((funnel(rows, known, compact=True) + f'<p class="callout">Фокус · Отработано <b>{pct(len(worked),len(covered))}</b> выставленных ЮЛ.</p>' if tasks_ok else "<p>Срез задач недоступен.</p>")
                 + "<h3>Отток B2B по сегментам</h3>" + grid + "<h3>Концентрация</h3>"
-                + table(("Разрез", "Лидер", "ФЛ", "Доля"), concentration))
+                + table(("Разрез", "Лидер", "ФЛ", "Доля"), concentration)
+                + "<details><summary>Топ-5 ИНН по оттоку B2B</summary>"
+                + top(rows, "gone", inn_labels) + "</details>")
     promise = quality_rows(rows, reason_quality.PROMISED)
     outstanding = [r for r in promise if r["kept"]]
     headline = (f'<h3>Качество работы с задачами</h3><strong class="quality">{pair(outstanding,"kept")}</strong><small>ЮЛ / ФЛ · обещали вернуть, но не вернули</small>'
@@ -258,12 +261,10 @@ def focus(index, rows, previous, comparable, tasks_ok, prior):
             + (top(repeat, "gone") if prior is not None else "<p>Нет среза возвратов за предыдущий месяц.</p>"))
 
 
-def render(source, prior, demo=False):
-    records, _ = O._records(source, None)
+def bank_views(records, source, prior, names, bank_id, inn_labels):
     dates = source.dates["out_months"]
     by_date = group(records, "report_dt")
     screens = [[], [], []]
-    names = [None] + sorted({r["seg"] for r in records})
     books = [[[], [], []] for _ in names]
     for i, (month, old) in enumerate(zip(dates, source.dates["out_prev_months"])):
         rows, prev = by_date[month], by_date[old]
@@ -278,7 +279,7 @@ def render(source, prior, demo=False):
             b2b = [r for r in current if r["kind"] == "B2B"]
             if month in source.available:
                 contents = (overview(current, last_year, comparable), operations(b2b, source.tasks_ok),
-                            focus(i, b2b, last_year, comparable, source.tasks_ok, earlier))
+                            focus(i, b2b, last_year, comparable, source.tasks_ok, earlier, bank_id, inn_labels))
                 books[n][0].extend(export_clients(month, current, "gone", minimum=30))
                 if source.tasks_ok and returns_known(b2b):
                     pending = [r for r in quality_rows(b2b, reason_quality.PROMISED) if r["kept"]]
@@ -296,6 +297,29 @@ def render(source, prior, demo=False):
             buttons = segment_buttons(rows, names) if idx == 0 else ""
             screens[idx].append(f'<article><header><h2>{title}</h2><span class="period">{badge}</span></header>'
                                 + "".join(parts) + buttons + "</article>")
+    return screens, books
+
+
+def render(source, prior, demo=False):
+    records, _ = O._records(source, None)
+    dates = source.dates["out_months"]
+    names = [None] + sorted({r["seg"] for r in records})
+    by_bank = group(records, "tb_id")
+    bank_names = {key: part[0]["tb_name"] for key, part in by_bank.items()}
+    banks = [None] + sorted(by_bank, key=lambda key: (bank_names[key], key))
+    screens = [[], [], []]
+    books = []
+    inn_labels = veil.Hidden("concentration-inn")
+    for index, bank_id in enumerate(banks):
+        bank_records = records if bank_id is None else by_bank[bank_id]
+        cards, workbook = bank_views(bank_records, source, prior, names, bank_id, inn_labels)
+        books.append(workbook)
+        for screen, articles in zip(screens, cards):
+            hidden = " hidden" if index else ""
+            screen.append(f'<div class="bank-panels" data-bank="{index}"{hidden}>'
+                          + "".join(articles) + "</div>")
+    bank_options = "".join(f'<option value="{i}">{escape(bank_names.get(key, "Все ТБ"))}</option>'
+                           for i, key in enumerate(banks))
     options = "".join(f'<option value="{i}">{escape(name or "Все сегменты")}</option>' for i,name in enumerate(names))
     holder, expression = veil.hide(books, "monthly-export")
     writer = (Path(veil.__file__).with_name("xlsx.js.txt")).read_text(encoding="utf-8")
@@ -306,7 +330,7 @@ def render(source, prior, demo=False):
                      for i in order)
     template = Path(__file__).with_name("layout.html").read_text(encoding="utf-8")
     return (template.replace("{{css}}", Path(__file__).with_name("slides.css").read_text(encoding="utf-8")).replace("{{nav}}", links).replace("{{sample}}", " · Тестовые данные" if demo else "")
-            .replace("{{dates}}", " / ".join(month_ru(m.strftime("%m.%Y")).split()[0] for m in dates) + f" {dates[0].year}" if dates[0].year == dates[-1].year else " / ".join(month_ru(m.strftime("%m.%Y")) for m in dates)).replace("{{options}}", options).replace("{{export-data}}", holder + veil.DECODER)
+            .replace("{{dates}}", " / ".join(month_ru(m.strftime("%m.%Y")).split()[0] for m in dates) + f" {dates[0].year}" if dates[0].year == dates[-1].year else " / ".join(month_ru(m.strftime("%m.%Y")) for m in dates)).replace("{{banks}}", bank_options).replace("{{options}}", options).replace("{{export-data}}", holder + veil.DECODER + inn_labels.script())
             .replace("{{book}}", expression).replace("{{writer}}", writer).replace("{{panels}}", panels))
 
 
