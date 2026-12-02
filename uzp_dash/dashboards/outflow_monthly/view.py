@@ -64,9 +64,19 @@ def top(rows, field):
     for inn, part in ranked[:5]:
         lead = max(part, key=lambda r: r[field])
         name = org_label(lead["company_name"], inn, lead["seg"] in STRICT_SEGMENTS)
-        units = ", ".join(sorted({r["gosb_name"] for r in part}))
-        items.append((name, units, num(volume(part, field))))
-    return table(("Организация", "ГОСБ", "ФЛ"), items)
+        units = sorted({r["gosb_name"] for r in part})
+        unit_text = escape(", ".join(units))
+        if len(units) > 1:
+            location = (f'<details><summary>ГОСБ · {len(units)}</summary>'
+                        f'<div>{unit_text}</div></details>')
+        else:
+            location = f'<small>{unit_text}</small>'
+        items.append(f'<tr><td><strong>{escape(name)}</strong>{location}</td>'
+                     f'<td>{num(volume(part, field))}</td></tr>')
+    if not items:
+        return '<p>Нет организаций в выборке</p>'
+    return ('<table class="client-top"><thead><tr><th>Организация / ГОСБ</th>'
+            '<th>ФЛ</th></tr></thead><tbody>' + "".join(items) + "</tbody></table>")
 
 
 def bar(value, total, color):
@@ -247,9 +257,10 @@ def render(source, prior, demo=False):
             badge = ("Отчётный", "Т−1", "Т−2")[i]
             screen.append(f'<article><header><h2>{title}</h2><span class="period">{badge}</span></header>{body}</article>')
     labels = ("Объёмы и возврат", "Работа с задачами", "Фокусы руководителя")
-    links = "".join(f'<a href="#screen-{i}">{s}</a>' for i,s in enumerate(labels))
-    panels = "".join(f'<section id="screen-{i}" aria-label="{s}">{"".join(cards)}</section>'
-                     for i,(s,cards) in enumerate(zip(labels,screens)))
+    order = (0, 2, 1)
+    links = "".join(f'<a href="#screen-{i}">{labels[i]}</a>' for i in order)
+    panels = "".join(f'<section id="screen-{i}" aria-label="{labels[i]}">{"".join(screens[i])}</section>'
+                     for i in order)
     template = Path(__file__).with_name("layout.html").read_text(encoding="utf-8")
     return (template.replace("{{css}}", Path(__file__).with_name("slides.css").read_text(encoding="utf-8")).replace("{{nav}}", links).replace("{{sample}}", " · Тестовые данные" if demo else "")
             .replace("{{dates}}", " / ".join(month_ru(m.strftime("%m.%Y")).split()[0] for m in dates) + f" {dates[0].year}" if dates[0].year == dates[-1].year else " / ".join(month_ru(m.strftime("%m.%Y")) for m in dates)).replace("{{panels}}", panels))

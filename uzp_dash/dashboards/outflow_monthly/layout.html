@@ -14,8 +14,8 @@ const links = [...document.querySelectorAll('nav a')];
 function selectScreen(){
   const active = links.find(a => a.hash === location.hash) || links[0];
   const i = links.indexOf(active);
-  const titles = ['Объёмы оттока и возврат · {{dates}}','Покрытие задачами · причины · качество · эффективность роли','Зарплатные проекты / Отток'];
-  document.querySelector('h1').textContent = i === 2 ? 'Фокусы руководителя · {{dates}}' : 'Зарплатные проекты / Отток';
+  const titles = ['Объёмы оттока и возврат · {{dates}}','Зарплатные проекты / Отток','Покрытие задачами · причины · качество · эффективность роли'];
+  document.querySelector('h1').textContent = i === 1 ? 'Фокусы руководителя · {{dates}}' : 'Зарплатные проекты / Отток';
   document.querySelector('#subtitle').textContent = titles[i] + '{{sample}}';
   document.querySelector('#counter').textContent = '0' + (i + 1) + ' / 03';
   for(const link of links){
