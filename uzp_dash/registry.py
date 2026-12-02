@@ -26,12 +26,14 @@ class Context:
 
 _REGISTRY: dict[str, Callable[[Context], str]] = {}
 _LOADED = False
+_DISABLED = {"rgs_slides"}
 
 
 def dashboard(name: str):
     """Декоратор регистрации. Функция принимает Context, возвращает HTML-строку."""
     def deco(fn: Callable[[Context], str]):
-        _REGISTRY[name] = fn
+        if name not in _DISABLED:
+            _REGISTRY[name] = fn
         fn._dashboard_name = name  # type: ignore[attr-defined]
         return fn
     return deco
@@ -51,6 +53,8 @@ def _ensure_loaded() -> None:
     seen: set[str] = set()
     for mod in pkgutil.iter_modules(pkg.__path__):
         seen.add(mod.name)
+        if mod.name in _DISABLED:
+            continue
         try:
             importlib.import_module(f"{pkg.__name__}.{mod.name}")
         except Exception as e:                 # noqa: BLE001 — сообщаем и живём дальше
@@ -74,7 +78,7 @@ def _warn_not_packages(pkg, seen: set[str]) -> None:
         if not d.is_dir():
             continue
         for sub in sorted(d.iterdir()):
-            if (sub.name in seen or sub.name.startswith(("_", "."))
+            if (sub.name in _DISABLED or sub.name in seen or sub.name.startswith(("_", "."))
                     or not sub.is_dir() or not any(sub.glob("*.py"))):
                 continue
             print(f"⚠ Папка «{sub.name}» в {d} не подключена: нет файла "
@@ -102,6 +106,8 @@ def generate_dashboard(name: str, conn: str | None = None, params: dict | None =
     llm_opts — настройки вызова LLM: {"max_tokens": 4000, "extra": {...},
                "timeout": (10, 120)}. Полные логи всегда пишутся в output/llm_logs/.
     """
+    if name in _DISABLED:
+        raise ValueError(f"Сборка отчёта {name} временно отключена.")
     _ensure_loaded()
     if name not in _REGISTRY:
         # При повторном запуске ячейки пакет мог появиться после первого
