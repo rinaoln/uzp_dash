@@ -5,11 +5,33 @@
 {{css}}
 </style>
 <main><header class="mast"><h1>Зарплатные проекты / Отток</h1><b id="counter">01 / 03</b></header><p id="subtitle"></p><nav aria-label="Экраны отчёта">{{nav}}</nav>
+<div class="tools"><label>Сегмент <select id="segment">{{options}}</select></label>
+<button type="button" id="export">Скачать Excel · топ-5 и отток 30+ ФЛ</button></div>
 {{panels}}
 <footer><details><summary>Как читать показатели</summary><p>В каждой колонке — клиенты месяца ухода. B2B включает строки с уходом от трёх ФЛ в одном ГОСБ и ИНН. Сравнение г/г — с тем же месяцем прошлого года. Периметр — ГОСБ из справочника территориальных банков, включая аппаратные ГОСБ. Центральный аппарат исключён. Прочерк означает отсутствие базы для расчёта.</p>
 <p>Воронка построена по B2B. ЮЛ — число различных ИНН на этапе. Задачу «Отток» связываем с тем же ИНН и ГОСБ в месяц ухода или в следующий. Отработка означает закрытие задачи, возврат определяется по витрине возвратов. Частичный возврат оставляет организацию и в вернувшихся, и в остатке. Роли считаются отдельно и могут пересекаться.</p>
 <p>Доля причины — от ФЛ с известной причиной, процент возврата — внутри причины. Доля ведомства — от B2B в РГС, отрасли и холдинга — от B2B вне РГС, ТБ и ГОСБ — от всего B2B. Повторный отток относится к организации в том же ГОСБ. Число ФЛ в этом топе — новый отток.</p></details></footer></main>
+{{export-data}}
+<script>{{writer}}</script>
 <script>
+const segment = document.querySelector('#segment');
+function updateSegment(){
+  document.querySelectorAll('[data-series]').forEach(panel => panel.hidden = panel.dataset.series !== segment.value);
+  document.querySelectorAll('[data-segment]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.segment === segment.value)));
+}
+segment.addEventListener('change', updateSegment);
+document.querySelectorAll('[data-segment]').forEach(button => button.addEventListener('click', () => {
+  segment.value = button.dataset.segment;
+  updateSegment();
+}));
+let books;
+document.querySelector('#export').addEventListener('click', () => {
+  if (!books) books = {{book}};
+  const headers = ['Месяц ухода','ИНН','Организация','Сегмент','ГОСБ','Отток ФЛ','Возврат ФЛ','Потери ФЛ'];
+  const names = ['Отток 30+ ФЛ','Топ-5 обещали вернуть','Топ-5 повторный отток'];
+  const sheets = books[segment.value].map((rows,i) => ({name:names[i], rows:[headers,...rows]}));
+  xlsxBook('Отток · ' + segment.selectedOptions[0].textContent, sheets);
+});
 const links = [...document.querySelectorAll('nav a')];
 function selectScreen(){
   const active = links.find(a => a.hash === location.hash) || links[0];

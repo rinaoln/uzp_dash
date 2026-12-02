@@ -68,13 +68,6 @@ NO_INDUSTRY = "Отрасль не указана"
 RGS_BIG = tuple(name for name, code in segments.BIG_TO_CODE.items()
                 if segments.SHORT.get(code) == "РГС")
 
-_ASSETS = Path(__file__).resolve().parent / "assets"
-
-
-def _asset(name: str) -> str:
-    return (_ASSETS / name).read_text(encoding="utf-8")
-
-
 # --------------------------------------------------------------------------- #
 def _ym(value: str) -> str:
     """«2026-09» или «2026-09-30» → дата КОНЦА месяца строкой.
@@ -978,7 +971,7 @@ def _html(df: pd.DataFrame, lbl: dict, note_gap: str) -> str:
 {_HID.script()}
 {_export(variants, lbl)}
 <script>
-{_asset("xlsx.js.txt")}
+{(Path(__file__).resolve().parents[2] / "render" / "xlsx.js.txt").read_text(encoding="utf-8")}
 </script>
 {_JS}
 </body>

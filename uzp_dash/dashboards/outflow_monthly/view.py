@@ -9,6 +9,7 @@ import pandas as pd
 from ...anonymize import STRICT_SEGMENTS, org_label
 from ...db import KerberosTicketError, read_sql
 from ...registry import dashboard
+from ...render import veil
 from ...render.components import month_ru
 from ... import config, progress
 from ..tb_health import outflows as O, reason_quality
@@ -101,14 +102,34 @@ def overview(rows, previous, available):
             color = "green" if returned is not None and returned >= target * gone else "amber"
             goals.append(f'<div class="goal"><b>{label}</b><b>{pct(returned,gone)} / {target:.0%}</b></div>'
                          + bar(returned, target * gone, color))
-    badges = []
-    for name, part in sorted(group([r for r in rows if r["kind"] == "B2B"], "seg").items()):
+    return "".join(metrics) + '<div class="goals"><h3>Возврат / план</h3>' + "".join(goals) + '</div>'
+
+
+def segment_buttons(rows, names):
+    by_segment = group([r for r in rows if r["kind"] == "B2B"], "seg")
+    buttons = []
+    for index, name in enumerate(names):
+        part = by_segment.get(name, [])
         color = ""
         if returns_known(part):
             color = "good" if volume(part, "returned") >= O.RETURN_TARGET * volume(part) else "bad"
-        badges.append(f'<span class="{color}" title="Возврат B2B · {pct(volume(part,"returned"),volume(part)) if color else "—"}">{escape(name)}</span>')
-    return ("".join(metrics) + '<div class="goals"><h3>Возврат / план</h3>' + "".join(goals)
-            + '</div><div class="badges">' + "".join(badges) + "</div>")
+        buttons.append(f'<button type="button" class="{color}" data-segment="{index}" '
+                       f'aria-pressed="{str(index == 0).lower()}">{escape(name or "Все")}</button>')
+    return '<div class="badges">' + "".join(buttons) + "</div>"
+
+
+def export_clients(month, rows, field, minimum=0, limit=None):
+    ranked = sorted(group(rows, "inn").items(), key=lambda item: (-volume(item[1], field), item[0]))
+    result = []
+    for inn, part in ranked[:limit]:
+        if volume(part, field) < minimum:
+            break
+        lead = max(part, key=lambda r: r[field])
+        known = returns_known(part)
+        result.append([month.strftime("%Y-%m"), str(inn), org_label(lead["company_name"], inn, lead["seg"] in STRICT_SEGMENTS),
+                       ", ".join(sorted({r["seg"] for r in part})), ", ".join(sorted({r["gosb_name"] for r in part})),
+                       volume(part), volume(part, "returned") if known else None, volume(part, "kept") if known else None])
+    return result
 
 
 def returns_known(rows):
@@ -242,20 +263,42 @@ def render(source, prior, demo=False):
     dates = source.dates["out_months"]
     by_date = group(records, "report_dt")
     screens = [[], [], []]
+    names = [None] + sorted({r["seg"] for r in records})
+    books = [[[], [], []] for _ in names]
     for i, (month, old) in enumerate(zip(dates, source.dates["out_prev_months"])):
         rows, prev = by_date[month], by_date[old]
-        b2b = [r for r in rows if r["kind"] == "B2B"]
+        current_segments, previous_segments = group(rows, "seg"), group(prev, "seg")
         comparable = old in source.available
         prev_month = (pd.Period(month, "M")-1).end_time.date()
-        if month in source.available:
-            contents = (overview(rows, prev, comparable), operations(b2b, source.tasks_ok),
-                        focus(i, b2b, prev, comparable, source.tasks_ok, prior.get(prev_month)))
-        else:
-            contents = ["<p>Нет среза оттока за месяц.</p>"] * 3
+        earlier = prior.get(prev_month)
+        variants = [[], [], []]
+        for n, segment in enumerate(names):
+            current = rows if segment is None else current_segments[segment]
+            last_year = prev if segment is None else previous_segments[segment]
+            b2b = [r for r in current if r["kind"] == "B2B"]
+            if month in source.available:
+                contents = (overview(current, last_year, comparable), operations(b2b, source.tasks_ok),
+                            focus(i, b2b, last_year, comparable, source.tasks_ok, earlier))
+                books[n][0].extend(export_clients(month, current, "gone", minimum=30))
+                if source.tasks_ok and returns_known(b2b):
+                    pending = [r for r in quality_rows(b2b, reason_quality.PROMISED) if r["kept"]]
+                    books[n][1].extend(export_clients(month, pending, "kept", limit=5))
+                if earlier is not None:
+                    repeat = [r for r in b2b if (r["old_gosb_id"], r["inn"]) in earlier]
+                    books[n][2].extend(export_clients(month, repeat, "gone", limit=5))
+            else:
+                contents = ["<p>Нет среза оттока за месяц.</p>"] * 3
+            for parts, body in zip(variants, contents):
+                parts.append(f'<div class="segment-body" data-series="{n}"{"" if n==0 else " hidden"}>{body}</div>')
         title = month_ru(month.strftime("%m.%Y")).capitalize()
-        for screen, body in zip(screens, contents):
-            badge = ("Отчётный", "Т−1", "Т−2")[i]
-            screen.append(f'<article><header><h2>{title}</h2><span class="period">{badge}</span></header>{body}</article>')
+        badge = ("Отчётный", "Т−1", "Т−2")[i]
+        for idx, parts in enumerate(variants):
+            buttons = segment_buttons(rows, names) if idx == 0 else ""
+            screens[idx].append(f'<article><header><h2>{title}</h2><span class="period">{badge}</span></header>'
+                                + "".join(parts) + buttons + "</article>")
+    options = "".join(f'<option value="{i}">{escape(name or "Все сегменты")}</option>' for i,name in enumerate(names))
+    holder, expression = veil.hide(books, "monthly-export")
+    writer = (Path(veil.__file__).with_name("xlsx.js.txt")).read_text(encoding="utf-8")
     labels = ("Объёмы и возврат", "Работа с задачами", "Фокусы руководителя")
     order = (0, 2, 1)
     links = "".join(f'<a href="#screen-{i}">{labels[i]}</a>' for i in order)
@@ -263,7 +306,8 @@ def render(source, prior, demo=False):
                      for i in order)
     template = Path(__file__).with_name("layout.html").read_text(encoding="utf-8")
     return (template.replace("{{css}}", Path(__file__).with_name("slides.css").read_text(encoding="utf-8")).replace("{{nav}}", links).replace("{{sample}}", " · Тестовые данные" if demo else "")
-            .replace("{{dates}}", " / ".join(month_ru(m.strftime("%m.%Y")).split()[0] for m in dates) + f" {dates[0].year}" if dates[0].year == dates[-1].year else " / ".join(month_ru(m.strftime("%m.%Y")) for m in dates)).replace("{{panels}}", panels))
+            .replace("{{dates}}", " / ".join(month_ru(m.strftime("%m.%Y")).split()[0] for m in dates) + f" {dates[0].year}" if dates[0].year == dates[-1].year else " / ".join(month_ru(m.strftime("%m.%Y")) for m in dates)).replace("{{options}}", options).replace("{{export-data}}", holder + veil.DECODER)
+            .replace("{{book}}", expression).replace("{{writer}}", writer).replace("{{panels}}", panels))
 
 
 @dashboard("outflow_monthly")
