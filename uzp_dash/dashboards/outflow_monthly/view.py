@@ -144,23 +144,32 @@ def quality_rows(rows, category):
 def roles_table(rows, known):
     by_role = defaultdict(list)
     worked = defaultdict(list)
+    aliases = {"НО": "НО/НУ", "НУ": "НО/НУ", "НО/НУ": "НО/НУ",
+               "ЗУПР РБ": "ЗУПР", "ЗУПР": "ЗУПР", "РН": "РН"}
     for r in rows:
-        for role, tasks in group(r["out_task_list"], "role_code").items():
-            name = O._text(role, "Роль не указана")
+        role_tasks = defaultdict(list)
+        for task in r["out_task_list"]:
+            raw = O._text(task.get("role_code"), "Роль не указана")
+            key = " ".join(raw.upper().split()).replace(" /", "/").replace("/ ", "/")
+            role_tasks[aliases.get(key, raw)].append(task)
+        for name, tasks in role_tasks.items():
             by_role[name].append(r)
             if any(closed(t) for t in tasks):
                 worked[name].append(r)
     mass = {"РН по Сервису", "СЗП", "МЗП"}
-    leads = {"РН", "НО", "НУ", "ДУ", "ЗУПР РБ", "УПР", "ЗАМУПР", "ЗАМПРЕД", "ИД"}
+    required = {"РН", "НО/НУ", "ЗУПР"}
+    leads = required | {"ДУ", "УПР", "ЗАМУПР", "ЗАМПРЕД", "ИД"}
+    present = set(by_role)
     boxes, buttons = [], []
-    for label, selected in (("Все", set(by_role)), ("Массовые", mass), ("Рук", leads)):
+    for label, selected in (("Все", present | required), ("Массовые", mass & present),
+                            ("Руководители", (leads & present) | required)):
         items = []
-        for role in sorted(selected & by_role.keys()):
+        for role in sorted(selected):
             part = by_role[role]
             returned = volume(part, "returned") if known else None
             items.append((O.ROLE_LABEL.get(role, role), num(volume(part)), num(volume(worked[role])),
                           num(returned), pct(returned, volume(part))))
-        active = label == "Массовые"
+        active = label == "Все"
         buttons.append(f'<button type="button" data-role="{label}" aria-pressed="{str(active).lower()}">{label}</button>')
         boxes.append(f'<div data-group="{label}"{"" if active else " hidden"}>'
                      + table(("Роль", "Выст. ФЛ", "Отраб.", "Вернули", "%"), items) + "</div>")
