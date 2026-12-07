@@ -90,7 +90,7 @@ def _chart(rows):
                     f'<text x="0" y="{y + 4:.2f}">{_compact(value)}</text>')
     dots, labels = [], []
     for i, (row, (x, y)) in enumerate(zip(rows, points)):
-        tip = C.esc(f'{row["label"]}: {C.fmt_num(row["fact"])} человек')
+        tip = C.esc(f'{row["label"]}: {C.fmt_num(row["fact"])} ФЛ')
         dots.append(f'<circle tabindex="0" cx="{x:.2f}" cy="{y:.2f}" r="4" '
                     f'data-pd-point="{tip}" aria-label="{tip}"><title>{tip}</title></circle>')
         if len(rows) <= 12 or i % 2 == 0:
@@ -108,8 +108,8 @@ def _chart(rows):
         + "".join(dots) + f'<g class="pd-chart-labels">{"".join(labels)}</g></svg>'
         '<div class="pd-chart-readout" aria-live="polite">'
         'Факт за закрытые месяцы. Шкала не от нуля.</div>'
-        f'<div class="pd-trend-foot"><span>Начало периода <b>{C.fmt_num(values[0])}</b></span>'
-        f'<span>Конец периода <b>{C.fmt_num(values[-1])}</b></span></div>')
+        f'<div class="pd-trend-foot"><span>Портфель ФЛ на начало периода <b>{C.fmt_num(values[0])}</b></span>'
+        f'<span>Портфель ФЛ на конец периода <b>{C.fmt_num(values[-1])}</b></span></div>')
 
 
 def overview(a, idx, titles, roll, concentration, asks, health=""):
@@ -128,7 +128,7 @@ def overview(a, idx, titles, roll, concentration, asks, health=""):
     ranking = []
     for card in cards:
         ex = card.get("exec")
-        value = "—" if ex is None else f'{ex * 100:.0f}%'
+        value = "—" if ex is None else f'{ex * 100:.1f}%'.replace('.', ',')
         tone = "" if ex is None or ex >= 1 else "near" if ex >= .95 else "negative"
         name = C.esc(card.get("name") or card.get("gosb_name") or card.get("gosb_id"))
         ranking.append(
@@ -178,12 +178,11 @@ def overview(a, idx, titles, roll, concentration, asks, health=""):
         f'{_tone(None if execution is None else execution - 1)}"><i></i>{state}</span></div>'
         + _detail_guide(idx, titles)
         + '<div class="pd-metrics">'
-        + _metric("Получатели зарплаты", a.verdict["rcp"], "человек")
-        + _metric("Фонд оплаты труда", a.verdict["fot"], "млн ₽", 1e6)
+        + _metric("Получатели зарплаты", a.verdict["rcp"], "получателей")
+        + _metric("Объём ФОТ", a.verdict["fot"], "млн ₽", 1e6)
         + '<article class="pd-metric pd-reserve"><div class="pd-metric-top">'
           '<h3>Потенциал роста</h3><span class="pd-reserve-icon" aria-hidden="true">↗</span></div>'
-        f'<div class="pd-number">{potential}<small>человек</small></div>'
-        f'<p class="pd-source-caption">Данные организаций: {C.esc(source["label"])}</p>'
+        f'<div class="pd-number">{potential}<small>ФЛ</small></div>'
         f'<div class="pd-metric-foot"><span>{potential_count}</span>'
         + _link(idx, "orgs", "Открыть", titles) + '</div></article></div>' + attention
         + '<article class="pd-actions"><div class="pd-panel-title">'
@@ -198,13 +197,12 @@ def overview(a, idx, titles, roll, concentration, asks, health=""):
         + _chart(rows) + '</article><article class="pd-panel pd-ranking">'
         f'<div class="pd-panel-title"><h3>Выполнение по {C.esc(a.unit_label)}</h3>'
         + _link(idx, "gosb", "Все", titles) + '</div>'
-          '<p class="pd-ranking-note">Прогноз · черта на полосе — 100% плана</p>'
         f'<div class="pd-bank-list">{"".join(ranking) or "Нет данных по подразделениям"}</div>'
         '</article></div><article class="pd-loss">'
-        '<h3>Потери без возврата</h3>'
+        '<h3>Невозвращённый отток</h3>'
         f'<div class="pd-loss-number">{C.fmt_num(outflow.get("tot_kept") or 0)}'
-        '<span>человек за 3 месяца</span></div>'
-        f'<p>Вернули {C.fmt_num(outflow.get("ret_returned") or 0)} человек</p>'
+        '<span>ФЛ за 3 месяца</span></div>'
+        f'<p>Вернули {C.fmt_num(outflow.get("ret_returned") or 0)} ФЛ</p>'
         + _link(idx, "outflow", "Разобрать отток", titles)
         + '</article><div class="pd-tools">'
           '<button type="button" class="pd-link" data-pd-management>'

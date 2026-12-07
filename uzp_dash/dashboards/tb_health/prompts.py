@@ -120,7 +120,7 @@ _ZERO_DEV = re.compile(r"отклонени\w*\s+(?:от\s+плана\s+)?"
                        r"(?:нулев\w*|равн\w*\s+нулю|ноль)", re.I)
 
 
-def _dev_phrase(fact: float, plan: float, unit: str = "чел") -> str:
+def _dev_phrase(fact: float, plan: float, unit: str = "ФЛ") -> str:
     """Как назвать разницу между прогнозом и планом — словами, а не знаком.
 
     Три разных случая, и путать их нельзя: отклонение от плана, перевыполнение
@@ -309,9 +309,9 @@ def _facts_line(f: dict) -> str:
     if f.get("orgs_asof"):
         parts.append(f"потенциал по срезу организаций на {f['orgs_asof']}")
     if f.get("potential"):
-        parts.append(f"потенциал привлечения {int(f['potential'])} чел")
+        parts.append(f"потенциал привлечения {int(f['potential'])} ФЛ")
     if f.get("outflow_fl"):
-        parts.append(f"отток {int(f['outflow_fl'])} чел "
+        parts.append(f"отток {int(f['outflow_fl'])} ФЛ "
                      f"(ФОТ {float(f.get('outflow_fot_mln', 0)):.1f} млн ₽)")
     if f.get("avg_salary"):
         parts.append(f"средняя ЗП ~{float(f['avg_salary']) / 1000:.0f} тыс ₽")
@@ -348,7 +348,7 @@ def _facts_line(f: dict) -> str:
         kept = float(f.get("out_kept", 0))
         back = (f", из них вернулись {ret:.0f}" if ret else ", никто не вернулся")
         parts.append(f"фактический отток за 3 закрытых месяца "
-                     f"{float(f['out_gone']):.0f} чел{back} — потеряно {kept:.0f}")
+                     f"{float(f['out_gone']):.0f} ФЛ{back} — потеряно {kept:.0f}")
         # отработка ИМЕННО ОТТОКА, в месяц ухода и следующий за ним
         if f.get("out_worked"):
             parts.append("отток в месяц ухода ОТРАБОТАН: задача по оттоку закрыта "
@@ -646,7 +646,7 @@ def _outflow_facts(a, al, unit: str) -> str:
         p = r.get("promise") or {}
         why = f'; причина: {r["out_reason"]}' if r.get("out_reason") else ""
         if r.get("promise_broken"):
-            qty = f'{p["qty"]:.0f} чел' if p.get("qty") else "возврат"
+            qty = f'{p["qty"]:.0f} ФЛ' if p.get("qty") else "возврат"
             when = f', срок {p["month"]}' if p.get("month") else ""
             return f"обещали вернуть {qty}{when} — не вернулись{why}"
         if r["tasks"]:
@@ -655,20 +655,20 @@ def _outflow_facts(a, al, unit: str) -> str:
 
     top = "; ".join(
         f'{al.alias("Организация", r["name"])} [{al.alias(unit, r["unit"])}] '
-        f'−{r["kept"]:.0f} чел, {_what(r)}'
+        f'−{r["kept"]:.0f} ФЛ, {_what(r)}'
         for r in o["rows"][:5])
     # Счётчик организаций без задач в модель НЕ уходит: в отчёте эта цифра не
     # показывается, а всё, что попадает в промпт, рано или поздно всплывает в тексте.
     # Раздел делится на две группы, и модели достаточно знать их состав и вес.
     return (
-        f"Отток за три закрытых месяца: ушли {o['tot_gone']:.0f} чел из "
+        f"Отток за три закрытых месяца: ушли {o['tot_gone']:.0f} ФЛ из "
         f"{o['n_all']} организаций, вернулись {o['tot_ret']:.0f}, "
         f"потеряны окончательно {o['tot_kept']:.0f}.\n"
         f"Раздел разделён на две группы клиентов. Первая — обещали вернуться, но "
         f"не вернулись: договорённость о возврате зафиксирована в задаче по оттоку, "
-        f"возврата нет ({o['n_promised']} орг, {o['kept_promised']:.0f} чел). "
+        f"возврата нет ({o['n_promised']} орг, {o['kept_promised']:.0f} ФЛ). "
         f"Вторая — отработали, но без результата: работа велась, обещаний не было, "
-        f"не вернулся никто ({o['n_worked']} орг, {o['kept_worked']:.0f} чел).\n"
+        f"не вернулся никто ({o['n_worked']} орг, {o['kept_worked']:.0f} ФЛ).\n"
         + _outflow_reasons_line(o)
         + f"Крупнейшие потери: {top}."
     )
@@ -688,7 +688,7 @@ def _outflow_analytics_detail(o: dict) -> str:
              if r["name"] not in (outflows.UNKNOWN_REASON, "Данные причин недоступны")]
     base = o.get("known_reason_gone") or 0
     if known and base:
-        top = "; ".join(f"{r['name']} — {r['gone']:.0f} чел ({r['gone'] / base * 100:.0f}%)"
+        top = "; ".join(f"{r['name']} — {r['gone']:.0f} ФЛ ({r['gone'] / base * 100:.0f}%)"
                         for r in known[:3])
         cov = base / o["b2b"] * 100 if o.get("b2b") else 0
         out = (f"\nПричины ухода B2B (зафиксированы для {cov:.0f}% оттока B2B; доли — "
@@ -712,17 +712,17 @@ def _outflow_analytics_line(o: dict) -> str:
     if not o.get("available"):
         return "Полные данные оттока недоступны; масштаб и выполнение цели не оценивать."
     yoy = o["change"]
-    dynamics = (f"год к году {yoy['absolute']:+.0f} чел"
+    dynamics = (f"год к году {yoy['absolute']:+.0f} ФЛ"
                 + (f" ({yoy['percent']:+.1f}%)" if yoy['percent'] is not None else "; база 0, % не определён")
                 if yoy["absolute"] is not None else "сопоставимой истории за прошлый год нет")
-    goal = (f"подтверждённый возврат B2B {o['returned']:.0f} чел; цель 50% B2B = "
-            f"{o['return_target']:.1f} чел; выполнение цели {o['execution']:.1f}%, "
-            f"до цели {o['return_gap']:.1f} чел" if o["execution"] is not None
+    goal = (f"подтверждённый возврат B2B {o['returned']:.0f} ФЛ; цель 50% B2B = "
+            f"{o['return_target']:.1f} ФЛ; выполнение цели {o['execution']:.1f}%, "
+            f"до цели {o['return_gap']:.1f} ФЛ" if o["execution"] is not None
             else "выполнение цели не рассчитывается: нет B2B либо не поступили данные возврата")
     tasks = o["tasks"]
     coverage = (f"задача типа Отток есть у {tasks['covered']} из {tasks['clients']} клиентов B2B"
                 if tasks["available"] else "данные задач недоступны, покрытие не оценивать")
-    return (f"Отток за {o['dates']['out_label']}: всего {o['total']:.0f} чел, "
+    return (f"Отток за {o['dates']['out_label']}: всего {o['total']:.0f} ФЛ, "
             f"B2B {o['b2b']:.0f}, B2C (уход 1–2 получателей) {o['b2c']:.0f}; {dynamics}. "
             f"{goal}. {coverage}. "
             + ("Окно неполное: учтены только поступившие месяцы. " if not o["complete"] else "")
@@ -742,7 +742,7 @@ def _outflow_reasons_line(o: dict) -> str:
         return ""
     cov = (float(o.get("reason_known_kept") or 0) / o["tot_kept"] * 100
            if o.get("tot_kept") else 0)
-    top = "; ".join(f"{g['reason']} — {g['kept']:.0f} чел у {g['n']} орг "
+    top = "; ".join(f"{g['reason']} — {g['kept']:.0f} ФЛ у {g['n']} орг "
                     f"({g['share'] * 100:.0f}%)" for g in rows[:4])
     return (f"Причины ухода (зафиксированы у {o.get('reason_known_n', 0)} из "
             f"{o['n_all']} организаций, это {cov:.0f}% потерь; доли — от этой "
@@ -790,14 +790,14 @@ def section_narratives(ctx, a) -> dict:
     if getattr(a, "level", "tb") == "sb":
         top_orgs = "; ".join(
             f'{al.alias(unit, c["gosb_name"])} ({c["n_need"]} орг, '
-            f'+{c["fl_need"]:.0f} чел)'
+            f'+{c["fl_need"]:.0f} ФЛ)'
             for c in sorted((x for x in getattr(a, "gosb_cards", [])
                              if x.get("n_need")),
                             key=lambda x: -x["fl_need"])[:6])
     else:
         top_orgs = "; ".join(
             f'{al.alias("Организация", getattr(r, "company_name", "") or r.inn)} '
-            f'[{al.alias("ГОСБ", r.gosb_name)}] ({r.lever}, +{r.impact_fl:.0f} чел)'
+            f'[{al.alias("ГОСБ", r.gosb_name)}] ({r.lever}, +{r.impact_fl:.0f} ФЛ)'
             for r in sel.head(6).itertuples()
         )
     pf = getattr(a, "pf", {}) or {}
@@ -819,7 +819,7 @@ def section_narratives(ctx, a) -> dict:
         f"Управление портфелем (два НЕЗАВИСИМЫХ факта, они НЕ складываются в прогноз): "
         f"портфель закрытого месяца {pf.get('base', 0):.0f}; "
         f"фактический отток за {d.get('out_label', '3 закрытых месяца')}, который не "
-        f"вернулся — {pf.get('out_kept', 0):.0f} чел.\n"
+        f"вернулся — {pf.get('out_kept', 0):.0f} ФЛ.\n"
         f"ПРО ПАЙПЛАЙН (ожидаемый приход по сделкам) НЕ ПИШИ ВООБЩЕ: из отчёта он "
         f"убран, и читатель этих чисел не увидит.\n"
         f"ФОТ: {(v['fot']['exec'] or 0)*100:.0f}% плана, "
@@ -841,7 +841,7 @@ def section_narratives(ctx, a) -> dict:
         f"потенциал и возврат в прогнозе не учтены.\n"
         f"ОТОБРАННЫЙ СПИСОК (факты блока orgs): для выполнения плана нужно отработать "
         f"{a.sim['k']} организаций (ГОСБ×организация) "
-        f"с суммарным эффектом +{a.sim['closable']:.0f} чел и ФОТ ~{a.sim['fot_mln']:.0f} млн ₽ "
+        f"с суммарным эффектом +{a.sim['closable']:.0f} ФЛ и ФОТ ~{a.sim['fot_mln']:.0f} млн ₽ "
         f"(привлечение {a.sim['attract']:.0f}, возврат {a.sim['retention']:.0f}); "
         f"весь доступный потенциал покрывает отклонение на {a.sim['coverage']*100:.0f}%; "
         f"исключено как бесперспективные или уже в работе: {len(a.no_point)}.\n"
@@ -872,7 +872,7 @@ def section_narratives(ctx, a) -> dict:
         "• matrix — где сосредоточено отклонение от плана: конкретные подразделения "
         "и сегменты, есть ли общий для всей области слабый сегмент.\n"
         "• gosb — какие подразделения отрабатывать в первую очередь и на каком "
-        "основании; если отобранные организации закрывают отклонение не полностью, "
+        "основании; если организации из рекомендаций закрывают отклонение не полностью, "
         "сказать, что список нужно пополнять новыми кандидатами. НАЧИНАЙ С "
         "НАИБОЛЬШЕГО ОТКЛОНЕНИЯ и действия по нему. Подразделения, где отработка "
         "не требуется, называй в конце блока или не называй вовсе: открывать "
@@ -894,7 +894,7 @@ def section_narratives(ctx, a) -> dict:
         "На уровне всей сети имён организаций не называй: масштаб решения там "
         "другой, назови подразделения и объёмы, а имена остаются уровнем ниже.\n\n"
         "ТЕРМИНОЛОГИЯ — обязательна, это язык отчётности банка:\n"
-        "— «отклонение от плана» (НЕ «недобор», НЕ «минус», НЕ «просадка»).\n"
+        "— «отклонение от плана» (НЕ «GAP», НЕ «минус», НЕ «просадка»).\n"
         "— когда прогноз ВЫШЕ плана, это «план перевыполняется на +N» — НИКОГДА "
         "не «отклонение от плана нулевое»: отклонения нет только при совпадении "
         "с планом, а перевыполнение — это запас, и назвать его нулём нельзя.\n"
@@ -938,7 +938,7 @@ def section_narratives(ctx, a) -> dict:
         "задачи по организациям заводит не территориальный банк. Там, где "
         "просится это, пиши о привлечении потенциала: «обеспечить привлечение "
         "потенциала по N организациям», «включить в отработку потенциал на "
-        "+N чел».\n"
+        "+N ФЛ».\n"
         "— Конструкция «это не X, это Y» и её родня: «дело не в X, дело в Y».\n"
         "— Тройки однородных вроде «быстро, точно и надёжно».\n"
         "— Тире чаще одного раза на блок.\n"
@@ -951,7 +951,7 @@ def section_narratives(ctx, a) -> dict:
         "— Предложения, которые ничего не добавляют к цифрам на экране. Вот "
         "негодный текст целиком: «Текущий прогноз не обеспечивает целевой "
         "показатель без дополнительной отработки потенциала. Рекомендуем "
-        "активировать доступный ресурс для закрытия разрыва.» Здесь нет ни "
+        "активировать доступный ресурс для закрытия GAP.» Здесь нет ни "
         "подразделения, ни сегмента, ни действия — такой вывод будет удалён.\n"
         "— Формулировки «компенсация за счёт других сегментов», «добор из "
         "других сегментов», «собственного потенциала недостаточно», «потенциал "
@@ -1139,7 +1139,7 @@ def _fallback_blocks(a) -> dict:
             f"{_dev_phrase(v['rcp']['fact'], v['rcp']['plan'])}. "
             f"Портфель закрытого месяца {pf.get('base', 0):.0f}; за "
             f"{d.get('out_label', '3 закрытых месяца')} не вернулись "
-            f"{pf.get('out_kept', 0):.0f} чел."),
+            f"{pf.get('out_kept', 0):.0f} ФЛ."),
         "matrix": (
             f"Наибольшее отклонение от плана дают: {cells}. "
             f"Всего зон с невыполнением плана — {len(a.top_cells)} из показанных в матрице. "
@@ -1153,8 +1153,8 @@ def _fallback_blocks(a) -> dict:
             f"внутри — организации к отработке."),
         "orgs": (
             f"Под план нужно отработать {a.sim.get('k', 0)} организаций с эффектом "
-            f"+{a.sim.get('closable', 0):.0f} чел и ФОТ ~{a.sim.get('fot_mln', 0):.0f} млн ₽. "
-            f"Возврат ушедших — {a.sim.get('retention', 0):.0f} чел, "
+            f"+{a.sim.get('closable', 0):.0f} ФЛ и ФОТ ~{a.sim.get('fot_mln', 0):.0f} млн ₽. "
+            f"Возврат ушедших — {a.sim.get('retention', 0):.0f} ФЛ, "
             f"привлечение — {a.sim.get('attract', 0):.0f}. "
             + (f"Частые причины из комментариев: {a.themes}. "
                if str(a.themes or "").strip(" .—-") else "")
@@ -1175,19 +1175,19 @@ def _outflow_fallback(a) -> str:
         return _outflow_analytics_line(o["analytics"])
     if not o:
         return "За три закрытых месяца заметных потерь не было."
-    parts = [f"Ушли {o['tot_gone']:.0f} человек, вернулись {o['tot_ret']:.0f}. "
+    parts = [f"Ушли {o['tot_gone']:.0f} ФЛ, вернулись {o['tot_ret']:.0f}. "
              f"Потеряны окончательно {o['tot_kept']:.0f}."]
     # число организаций без задач в отчёте не показывается — только вес потерь
     if o.get("reasons"):
         g = o["reasons"][0]
         parts.append(f"Крупнейшая из названных причин ухода — {g['reason'].lower()}: "
-                     f"{g['kept']:.0f} чел у {g['n']} организаций.")
+                     f"{g['kept']:.0f} ФЛ у {g['n']} организаций.")
     if o.get("n_promised"):
-        parts.append(f"У {o['n_promised']} организаций ({o['kept_promised']:.0f} чел) "
+        parts.append(f"У {o['n_promised']} организаций ({o['kept_promised']:.0f} ФЛ) "
                      f"возврат получателей был обещан в задаче по оттоку, но не "
                      f"состоялся — с этих договорённостей и стоит начинать.")
     if o["n_worked"]:
-        parts.append(f"Ещё у {o['n_worked']} организаций ({o['kept_worked']:.0f} чел) "
+        parts.append(f"Ещё у {o['n_worked']} организаций ({o['kept_worked']:.0f} ФЛ) "
                      f"работа велась, обещаний не было и не вернулся никто: там "
                      f"вопрос к самому подходу к отработке.")
     if not o.get("n_promised") and not o["n_worked"]:

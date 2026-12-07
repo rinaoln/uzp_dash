@@ -365,3 +365,16 @@
 .pd-health .health-months {position:relative;z-index:2;align-self:start;font-size:12px}
 .pd-health-tip {position:fixed;z-index:9999;max-width:min(360px,calc(100vw - 16px));box-sizing:border-box;background:#141d35;color:#fff;border:1px solid #6176a1;border-radius:8px;padding:9px 12px;font:13px/1.45 system-ui;pointer-events:none}
 @media print {.pd-health-tip,.health-open,.health-months {display:none!important}}
+
+.pine-design .pd-task>span:nth-child(2){max-width:none}
+.tbl-scroll:has(.sm-tbl){container-type:inline-size}
+.pine-design table.sm-tbl{width:100%;min-width:0!important;table-layout:fixed}
+.pine-design table.sm-tbl :is(th,td){padding:6px 1px!important;font-size:clamp(10px,1cqw,15px)!important;white-space:normal;overflow-wrap:anywhere}
+.sm-rate{display:block;font-size:.86em;margin-top:3px}
+@container (max-width:850px){
+ .pine-design table.sm-tbl :is(thead,tbody,tr){display:block}
+ .pine-design table.sm-tbl tr{display:flex;flex-wrap:wrap}
+ .pine-design table.sm-tbl :is(th,td){flex:1 0 78px;font-size:13px!important}
+ .pine-design table.sm-tbl td.sm-seg{flex-basis:100%}
+ .sm-c[data-label]::before{content:attr(data-label);display:block;font-size:11px}
+}

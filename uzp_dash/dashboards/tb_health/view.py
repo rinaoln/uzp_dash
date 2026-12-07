@@ -212,7 +212,7 @@ def build(ctx: Context) -> str:
             f"Динамика неделя к неделе — по прогнозу витрины на {ref_cur}: "
             f"{sb.wow['was']['rcp']:,.0f} в сборке от {sb.wow['full']} → "
             f"{sb.verdict['rcp']['fact']:,.0f} сейчас "
-            f"({sb.wow['rcp']['fc']:+,.0f} чел)".replace(",", " "))
+            f"({sb.wow['rcp']['fc']:+,.0f} ФЛ)".replace(",", " "))
     if not base:
         progress.done("Сравнивать неделя к неделе не с чем: снимков прошлых сборок "
                       "на этот прогнозный месяц нет — в плашке прогноза об этом "
@@ -253,8 +253,7 @@ def build(ctx: Context) -> str:
             f'база — закрытый {C.esc(d.get("closed_label", ""))} · '
             f'организации — {C.esc(orgs_snapshot(d)["label"])} · '
             f'отчёт обновлён {datetime.now():%d.%m.%Y, %H:%M}{lag_txt}')
-    if b.fc_stats.get("pipeline_available") is False:
-        meta += " · Нет доступа к планам сделок. Оценка пайплайна недоступна."
+
     html = page(
         title=TITLE,
         subtitle=SUBTITLE,
@@ -468,7 +467,7 @@ def _hub_facts(a: analyze.Analysis) -> dict:
         n_miss = sum(1 for r in cmp_rows if r["fact"] < r["plan"])
         grew = a.trend[-1]["fact"] - a.trend[0]["fact"]
         nums = [(f'{"+" if grew >= 0 else "−"}{C.fmt_num(abs(grew))}',
-                 "чел к началу периода", "good" if grew >= 0 else "bad")]
+                 "ФЛ к началу периода", "good" if grew >= 0 else "bad")]
         if cmp_rows:
             nums.append((f'{n_miss} из {len(cmp_rows)}',
                          "месяцев без выполнения плана", "bad" if n_miss else ""))
@@ -488,7 +487,7 @@ def _hub_facts(a: analyze.Analysis) -> dict:
                          f'портфеля — {inds[0]["name"].lower()}', ""))
         if st.get("not_ours"):
             nums.append((C.fmt_num(st["not_ours"]),
-                         "человек у наших клиентов получают зарплату не у нас", ""))
+                         "ФЛ у наших клиентов получают зарплату не у нас", ""))
         out["struct"] = (
             "Из чего состоит портфель: чем занимаются клиенты, насколько глубоко "
             "мы в них и сколько людей у них ещё не наши.", nums)
@@ -535,7 +534,7 @@ def _hub_facts(a: analyze.Analysis) -> dict:
         nums = [(C.fmt_num(k),
                  _plural(k, "организация закрывает", "организации закрывают",
                          "организаций закрывают") + " план", ""),
-                (f'+{C.fmt_num(a.sim.get("closable", 0))}', "чел эффекта", "good")]
+                (f'+{C.fmt_num(a.sim.get("closable", 0))}', "ФЛ эффекта", "good")]
         if a.level == "sb":
             nw = sum(int(c.get("not_worked") or 0) for c in cards)
             if nw:
@@ -555,8 +554,8 @@ def _hub_facts(a: analyze.Analysis) -> dict:
         execution = analytics.get("execution")
         out["outflow"] = (
             "Масштаб оттока, концентрация и работа по возврату B2B.",
-            [(C.fmt_num(analytics["total"]), "чел общего оттока B2B+B2C", "bad"),
-             (C.fmt_num(analytics["b2c"]), "чел оттока B2C · 1–2 получателя", ""),
+            [(C.fmt_num(analytics["total"]), "ФЛ общего оттока B2B+B2C", "bad"),
+             (C.fmt_num(analytics["b2c"]), "ФЛ оттока B2C · 1–2 получателя", ""),
              (f'{execution:.1f}%' if execution is not None else "—",
               "выполнение цели возврата 50% B2B", "good" if (execution or 0) >= 100 else "warn")])
     elif o.get("rows"):
@@ -566,14 +565,14 @@ def _hub_facts(a: analyze.Analysis) -> dict:
         n_pr = int(o.get("n_promised") or 0)
         out["outflow"] = (
             "Кого потеряли за три месяца, кого вернули и с каким результатом.",
-            [(C.fmt_num(o.get("tot_kept", 0)), "чел безвозвратных потерь", "bad"),
-             (C.fmt_num(o.get("ret_returned") or 0), "чел вернули", "good"),
+            [(C.fmt_num(o.get("tot_kept", 0)), "ФЛ невозвращённого оттока", "bad"),
+             (C.fmt_num(o.get("ret_returned") or 0), "ФЛ вернули", "good"),
              # подпись без глагола: число стоит отдельной крупной строкой, и
              # согласовать с ним сказуемое в подписи не получается ни в одном
              # падеже — «341 организация обещала… и не вернули»
              (f'{C.fmt_num(n_pr)} орг',
               f'с невыполненным обещанием вернуть получателей — '
-              f'{C.fmt_num(o.get("kept_promised") or 0)} чел',
+              f'{C.fmt_num(o.get("kept_promised") or 0)} ФЛ',
               "bad" if n_pr else "")],
         )
     f = a.flow or {}
@@ -581,7 +580,7 @@ def _hub_facts(a: analyze.Analysis) -> dict:
         out["flow"] = (
             "Ушли ли люди на самом деле или просто перешли.",
             [(C.fmt_num(f.get("gone", 0)),
-              "чел потеряли совсем — по ведомостям за два закрытых месяца",
+              "ФЛ потеряли совсем — по ведомостям за два закрытых месяца",
               "bad"),
              (C.fmt_num(f.get("left", 0)), "перестали получать зарплату", "")],
         )
@@ -679,7 +678,7 @@ def _concentration(a: analyze.Analysis) -> dict | None:
     """Подразделение, на которое приходится основная часть отклонения уровня.
 
     Итог области маскирует сосредоточенную проблему: сеть идёт на 101%, и это
-    правда, но внутри один банк недобирает двадцать восемь тысяч человек, а
+    правда, но внутри один банк недобирает двадцать восемь тысяч ФЛ, а
     остальные перевыполняют. Увидеть это можно было только в матрице и в
     последней по алфавиту карточке. Поэтому доля считается здесь, а
     подразделение называется в первой же строке отчёта.
@@ -726,7 +725,7 @@ def _go(idx: int, key: str, titles: dict) -> str:
         return ""
     # ССЫЛКА ОТДЕЛЬНОЙ СТРОКОЙ ПОД ПУНКТОМ, а не внутри предложения: пункт
     # заканчивается точкой, и продолжение за ней читалось как новая фраза
-    # («…28 127 чел. см. раздел «Детализация по ТБ»»). Отдельной строкой она
+    # («…28 127 ФЛ. см. раздел «Детализация по ТБ»»). Отдельной строкой она
     # ещё и находится глазами — пунктов в списке до трёх.
     # Неразрывный пробел перед стрелкой — чтобы она не переносилась одна.
     return (f'<a class="es-go" href="#sec-{idx}-{key}">'
@@ -741,7 +740,7 @@ def _asks(a: analyze.Analysis, conc: dict | None, idx: int,
     поменять правило работы. Поэтому каждый пункт собирается из того места
     отчёта, где уже видно управляемую проблему: сосредоточенное отклонение,
     невыполненные договорённости о возврате, незафиксированная причина ухода,
-    отобранные организации без активностей. Шаблонных просьб здесь нет: нет
+    организации из рекомендаций без активностей. Шаблонных просьб здесь нет: нет
     числа — нет и пункта.
     """
     out = []
@@ -749,33 +748,25 @@ def _asks(a: analyze.Analysis, conc: dict | None, idx: int,
         part = ('всё отклонение от плана' if conc["share"] >= 0.995
                 else f'{conc["share"]*100:.0f}% отклонения от плана')
         out.append(f'Закрепить сроки и ответственного по {C.esc(conc["name"])}: '
-                   f'на него приходится {part}, {C.fmt_num(conc["gap"])} чел.'
+                   f'на него приходится {part}, {C.fmt_num(conc["gap"])} ФЛ.'
                    + _go(idx, "gosb", titles))
     o = a.outflow or {}
     if o.get("n_promised"):
         n = int(o["n_promised"])
-        out.append(f'Вернуться к договорённостям о возврате: {C.fmt_num(n)} '
-                   + _plural(n, "организация обещала", "организации обещали",
-                             "организаций обещали")
-                   + f' вернуть получателей '
-                     f'({C.fmt_num(o.get("kept_promised") or 0)} чел), '
-                     f'возврата нет.'
+        out.append(f'Проверить обещанный возврат · {C.fmt_num(n)} орг., '
+                   f'пока не вернулись {C.fmt_num(o.get("kept_promised") or 0)} ФЛ'
                    + _go(idx, "outflow", titles))
     tot_kept = float(o.get("tot_kept") or 0)
     if tot_kept:
         no_reason = max(0.0, tot_kept - float(o.get("reason_known_kept") or 0))
         if no_reason / tot_kept >= 0.3:
-            out.append(f'Ввести обязательную фиксацию причины оттока: сейчас '
-                       f'причина не указана у {no_reason / tot_kept * 100:.0f}% '
-                       f'безвозвратных потерь ({C.fmt_num(no_reason)} чел).'
+            out.append(f'Уточнить причины ухода {C.fmt_num(no_reason)} ФЛ '
+                       f'({no_reason / tot_kept * 100:.0f}% невозвращённого оттока)'
                        + _go(idx, "outflow", titles))
     nw = sum(int(c.get("not_worked") or 0) for c in (a.gosb_cards or []))
     fl_nw = sum(float(c.get("fl_not_worked") or 0) for c in (a.gosb_cards or []))
     if nw:
-        out.append(f'Обеспечить привлечение потенциала по {C.fmt_num(nw)} '
-                   + _plural(nw, "организации", "организациям", "организациям")
-                   + f' — это +{C.fmt_num(fl_nw)} чел к портфелю, и без них '
-                     f'отклонение от плана не закрывается.'
+        out.append(f'Назначить работу с организациями без активностей · {nw} орг., потенциал +{C.fmt_num(fl_nw)} ФЛ'
                    + _go(idx, "orgs", titles))
     return out[:3]
 
@@ -785,7 +776,7 @@ def _asks(a: analyze.Analysis, conc: dict | None, idx: int,
 # Отчёт отвечал на вопрос «выполняем ли план». Руководителю этого мало: план
 # можно выполнять, теряя портфель, и не выполнять, уверенно его наращивая.
 # Поэтому на первом экране стоит ещё один слой — пять сторон состояния портфеля
-# и цепочка «разрыв → где → чем закрывать → что остаётся».
+# и цепочка «GAP → где → чем закрывать → что остаётся».
 #
 # НОВЫХ ДАННЫХ ЗДЕСЬ НЕТ. Каждое число уже посчитано для своего раздела: план —
 # из вердикта, динамика — из год к году и помесячного ряда, удержание — из
@@ -805,7 +796,7 @@ HEALTH_LIMITS = {
     "plan": (1.0, 0.95),
     # год к году: рост — хорошо, снижение до 1% — внимание, глубже — риск
     "dyn": (0.0, -0.01),
-    # безвозвратные потери за три закрытых месяца к портфелю закрытого месяца
+    # невозвращённый отток за три закрытых месяца к портфелю закрытого месяца
     "keep": (0.01, 0.03),
     # доля подразделений уровня, где прогноз ниже 95% плана
     "risk": (0.0, 0.25),
@@ -836,8 +827,8 @@ def _health(a: analyze.Analysis) -> dict:
     items.append({
         "key": "plan", "sec": "matrix", "label": "Выполнение плана",
         "val": _pct(ex), "st": _hstat(ex, "plan"),
-        "sub": (f'не хватает {C.fmt_num(gap)} чел до плана' if gap >= 1
-                else f'прогноз выше плана на {C.fmt_num(abs(float(r["fact"]) - float(r["plan"])))} чел'),
+        "sub": (f'не хватает {C.fmt_num(gap)} ФЛ до плана' if gap >= 1
+                else f'прогноз выше плана на {C.fmt_num(abs(float(r["fact"]) - float(r["plan"])))} ФЛ'),
     })
 
     # 2. ДИНАМИКА. Год к году, а не к прошлому месяцу: сезонность зарплатных
@@ -854,7 +845,7 @@ def _health(a: analyze.Analysis) -> dict:
         "st": _hstat(pct, "dyn"), "sub": sub,
     })
 
-    # 3. УДЕРЖАНИЕ. Безвозвратные потери за три закрытых месяца к портфелю:
+    # 3. УДЕРЖАНИЕ. Невозвращённый отток за три закрытых месяца к портфелю:
     #    абсолютное число потерь несравнимо между сетью и небольшим банком.
     o = a.outflow or {}
     base = float(((a.closed or {}).get("rcp") or {}).get("fact") or 0) or float(r["fact"] or 0)
@@ -865,8 +856,8 @@ def _health(a: analyze.Analysis) -> dict:
         "key": "keep", "sec": "outflow", "label": "Удержание портфеля",
         "val": (f'{share * 100:.1f}%' if share is not None else "—"),
         "st": _hstat(share, "keep", higher_better=False),
-        "sub": (f'{C.fmt_num(kept)} чел потеряли за 3 месяца, вернули '
-                f'{C.fmt_num(ret)}' if kept else "безвозвратных потерь нет"),
+        "sub": (f'{C.fmt_num(kept)} ФЛ потеряли за 3 месяца, вернули '
+                f'{C.fmt_num(ret)}' if kept else "невозвращённого оттока нет"),
     })
 
     # 4. РИСКИ. Доля подразделений ниже 95% плана — та же легенда, что в матрице
@@ -893,7 +884,7 @@ def _health(a: analyze.Analysis) -> dict:
     # 5. РЕЗЕРВ. Хватает ли отобранного под план потенциала на отклонение тех
     #    сегментов, где план не выполняется (знаменатель тот же, что в разделе).
     #    Покрытие считается ПО КАРТОЧКАМ подразделений — тем же отношением,
-    #    что стоит в сценарии каждого из них: отобранный потенциал к недобору
+    #    что стоит в сценарии каждого из них: отобранный потенциал к GAP
     #    сегментов с невыполнением плана. Тогда плитка, цепочка и сводная
     #    таблица сценариев складываются друг в друга, и читатель может их
     #    сверить. Итог отбора в `sim` считается на уровне СБ по другому
@@ -902,16 +893,11 @@ def _health(a: analyze.Analysis) -> dict:
     u = _units_roll(a)
     cov = u["cover"]
     items.append({
-        "key": "res", "sec": "orgs", "label": "Резерв под план",
-        "val": (f'{cov * 100:.0f}%' if cov is not None else "разрыва нет"),
+        "key": "res", "sec": "orgs", "label": "Потенциал в организациях без активностей",
+        "val": f'+{C.fmt_num(u["fl_nw"])} ФЛ',
         "st": ("good" if cov is None else _hstat(cov, "res")),
-        "sub": (f'{C.fmt_num(u["nw"])} '
-                + _plural(u["nw"], "отобранная организация",
-                          "отобранные организации", "отобранных организаций")
-                + f' без активностей — +{C.fmt_num(u["fl_nw"])} чел' if u["nw"] else
-                (f'отобрано {C.fmt_num(u["k"])} организаций на '
-                 f'+{C.fmt_num(u["fl_need"])} чел' if u["k"]
-                 else "отбор под план не требуется")),
+        "sub": f'{C.fmt_num(u["nw"])} орг. · ' + (
+            f'Все рекомендации покрывают {cov:.0%} GAP' if cov is not None else 'GAP отсутствует'),
     })
 
     bad = [x for x in items if x["st"] == "bad"]
@@ -953,9 +939,7 @@ def _health_block(a: analyze.Analysis, idx: int, titles: dict) -> str:
         names = "Требуют внимания: " + ", ".join(x.lower() for x in h["warn"]) + "."
     note = (
         '<details class="hx-how"><summary>Как читаем эти пять строк</summary>'
-        '<p>Это не новый расчёт: каждое число уже стоит в своём разделе, слой '
-        'только сводит их вместе. Пороги — управленческое соглашение, одно на '
-        'все уровни отчёта.</p>'
+
         '<p><b>Выполнение плана</b> — прогноз к плану текущего месяца: от 100% '
         'зелёный, 95–100% жёлтый, ниже красный. Та же легенда, что у матрицы и '
         'карточек.<br>'
@@ -963,20 +947,17 @@ def _health_block(a: analyze.Analysis, idx: int, titles: dict) -> str:
         'месяца прошлого года: рост зелёный, снижение до 1% жёлтый, глубже '
         'красный. Год к году, а не к прошлому месяцу: сезонность сильнее '
         'месячных колебаний работы.<br>'
-        '<b>Удержание портфеля</b> — безвозвратные потери за три закрытых '
+        '<b>Удержание портфеля</b> — невозвращённый отток за три закрытых '
         'месяца к портфелю закрытого месяца: до 1% зелёный, 1–3% жёлтый, выше '
         'красный. В людях потери сети и небольшого банка несравнимы, в доле — '
         'сравнимы.<br>'
         f'<b>{C.esc(a.unit_label)} ниже 95% плана</b> — доля подразделений '
         'уровня с прогнозом ниже 95%: ни одного зелёный, до четверти жёлтый, '
         'больше четверти красный.<br>'
-        '<b>Резерв под план</b> — отобранный потенциал к отклонению в тех '
+        '<b>Потенциал в организациях без активностей</b> — возможный прирост ФЛ по ИНН без активностей за три месяца. Цвет показывает покрытие GAP всеми рекомендациями в тех '
         'сегментах, где план не выполняется: от 100% зелёный, 60–100% жёлтый, '
         'ниже красный.</p>'
-        '<p>Общий вердикт собирается по худшей стороне: хотя бы одна красная — '
-        '«под риском», хотя бы одна жёлтая — «требует внимания», все зелёные — '
-        '«устойчив». Среднего балла у портфеля нет намеренно: усреднение '
-        'спрятало бы ровно ту сторону, ради которой слой и нужен.</p>'
+
         '</details>')
     return (
         f'<div class="hx-wrap">'
@@ -998,12 +979,12 @@ def _units_roll(a: analyze.Analysis) -> dict:
     gap_seg = sum(float(c.get("gap_seg") or 0) for c in cards)
     fl_need = sum(float(c.get("fl_need") or 0) for c in cards)
     # ОСТАТОК СУММИРУЕТСЯ ПО ПОДРАЗДЕЛЕНИЯМ, А НЕ ВЫЧИТАЕТСЯ НА УРОВНЕ.
-    # Избыток отобранного в одном подразделении не закрывает недобор в другом:
+    # Избыток отобранного в одном подразделении не закрывает GAP в другом:
     # это разные ГОСБ, разные сегменты и разные организации. Разность на уровне
-    # давала по сети 5 570 чел там, где по подразделениям не закрывается 9 352,
+    # давала по сети 5 570 ФЛ там, где по подразделениям не закрывается 9 352,
     # и расходилась со сводной таблицей сценариев — то есть обещала больше, чем
     # отбор может дать. Поэтому и покрытие считается от закрытой части, а не от
-    # суммы эффекта: закрыть больше собственного недобора подразделение не может.
+    # суммы эффекта: закрыть больше собственного GAP подразделение не может.
     rest = sum(max(0.0, float(c.get("gap_seg") or 0) - float(c.get("fl_need") or 0))
                for c in cards)
     covered = gap_seg - rest
@@ -1022,7 +1003,7 @@ def _units_roll(a: analyze.Analysis) -> dict:
 
 
 def _chain(a: analyze.Analysis) -> dict:
-    """Числа цепочки «разрыв → где → чем закрывать → что остаётся»."""
+    """Числа цепочки «GAP → где → чем закрывать → что остаётся»."""
     r = a.verdict["rcp"]
     u = _units_roll(a)
     segs_bad = {s["seg"] for c in (a.gosb_cards or []) for s in (c.get("segs_bad") or [])}
@@ -1038,7 +1019,7 @@ def _chain_block(a: analyze.Analysis, idx: int, titles: dict) -> str:
 
     Все три числа и раньше были в отчёте, но в разных разделах и с разными
     знаменателями, и связать их читатель должен был сам. Цепочка ставит их в
-    один ряд и честно показывает последнее звено — сколько разрыва отобранными
+    один ряд и честно показывает последнее звено — сколько GAP отобранными
     организациями НЕ закрывается.
     """
     ch = _chain(a)
@@ -1047,16 +1028,16 @@ def _chain_block(a: analyze.Analysis, idx: int, titles: dict) -> str:
     unit = a.unit_label
     steps = []
 
-    # 1. Разрыв. Общий разрыв уровня и сегментный — разные числа: план области
+    # 1. GAP. Общий GAP уровня и сегментный — разные числа: план области
     #    может выполняться, пока отдельные сегменты недобирают.
     if ch["gap"] >= 1:
-        v, sub = f'−{C.fmt_num(ch["gap"])} чел', "столько не хватает до плана уровня"
+        v, sub = f'−{C.fmt_num(ch["gap"])} ФЛ', "столько не хватает до плана уровня"
         st = "bad"
     else:
         v, sub, st = "план выполняется", "по уровню в целом", "good"
     if ch["gap_seg"] > 0:
-        sub += (f'; в сегментах с невыполнением плана недобор '
-                f'{C.fmt_num(ch["gap_seg"])} чел')
+        sub += (f'; в сегментах с невыполнением плана GAP '
+                f'{C.fmt_num(ch["gap_seg"])} ФЛ')
     steps.append(("Отклонение", v, sub, st, "matrix", "матрица выполнения"))
 
     # 2. Где именно.
@@ -1076,11 +1057,11 @@ def _chain_block(a: analyze.Analysis, idx: int, titles: dict) -> str:
 
     # 3. Чем закрывать.
     if ch["k"]:
-        v = f'+{C.fmt_num(ch["fl_need"])} чел'
+        v = f'+{C.fmt_num(ch["fl_need"])} ФЛ'
         sub = (f'{C.fmt_num(ch["k"])} '
-               + _plural(ch["k"], "отобранная организация", "отобранные организации",
+               + _plural(ch["k"], "отобранная организация", "организации из рекомендаций",
                          "отобранных организаций")
-               + f': привлечь {C.fmt_num(ch["attract"])} чел, '
+               + f': привлечь {C.fmt_num(ch["attract"])} ФЛ, '
                  f'вернуть {C.fmt_num(ch["retention"])}')
         st = "good"
     else:
@@ -1092,13 +1073,13 @@ def _chain_block(a: analyze.Analysis, idx: int, titles: dict) -> str:
     if ch["cover"] is None:
         v, sub, st = "—", "отклонения в сегментах нет", "good"
     elif ch["rest"] >= 1:
-        v = f'{C.fmt_num(ch["rest"])} чел'
+        v = f'{C.fmt_num(ch["rest"])} ФЛ'
         sub = (f'не закрывается отобранными — покрытие '
                f'{ch["cover"] * 100:.0f}%, нужны новые кандидаты'
                + (f'. Остаток сложен по {C.fmt_num(ch["n_short"])} '
                   + _plural(ch["n_short"], "подразделению", "подразделениям",
                             "подразделениям")
-                  + ': избыток отобранного в одном не закрывает недобор в другом'
+                  + ': избыток отобранного в одном не закрывает GAP в другом'
                   if ch["n_short"] else ""))
         st = "bad"
     else:
@@ -1108,8 +1089,8 @@ def _chain_block(a: analyze.Analysis, idx: int, titles: dict) -> str:
     if ch["nw"]:
         sub += ('. Первым эффект дают ' + C.fmt_num(ch["nw"]) + ' '
                 + _plural(ch["nw"], "отобранная организация",
-                          "отобранные организации", "отобранных организаций")
-                + f' без активностей: +{C.fmt_num(ch["fl_nw"])} чел')
+                          "организации из рекомендаций", "отобранных организаций")
+                + f' без активностей: +{C.fmt_num(ch["fl_nw"])} ФЛ')
     steps.append(("Что остаётся", v, sub, st, "orgs", "потенциал организаций"))
 
     html = []
@@ -1143,14 +1124,14 @@ def _exec_summary(a: analyze.Analysis, idx: int, titles: dict) -> str:
     lines = []
     dv = float(r["fact"]) - float(r["plan"])
     head = (f'{C.esc(a.tb_short)} — <b>{_pct(r["exec"])}</b> плана '
-            f'({_delta_html(dv, "чел")})')
+            f'({_delta_html(dv, "ФЛ")})')
     if conc:
         rest = (f', без него — около {_pct(conc["rest_exec"])}'
                 if conc["rest_exec"] else "")
         part = ('это всё отклонение уровня' if conc["share"] >= 0.995
                 else f'это {conc["share"]*100:.0f}% всего отклонения уровня')
         head += (f'. Отклонение сосредоточено в <b>{C.esc(conc["name"])}</b>: '
-                 f'{_pct(conc["exec"])} плана, −{C.fmt_num(conc["gap"])} чел — '
+                 f'{_pct(conc["exec"])} плана, −{C.fmt_num(conc["gap"])} ФЛ — '
                  f'{part}{rest}')
     lines.append(("Итог", head + "."))
     y = (a.yoy or {}).get("rcp")
@@ -1159,7 +1140,7 @@ def _exec_summary(a: analyze.Analysis, idx: int, titles: dict) -> str:
         sign = "+" if y["delta"] >= 0 else "−"
         lines.append(("Год к году",
                       f'портфель <b style="color:{col}">{sign}'
-                      f'{C.fmt_num(abs(y["delta"]))} чел ({sign}'
+                      f'{C.fmt_num(abs(y["delta"]))} ФЛ ({sign}'
                       f'{abs(y["pct"]) * 100:.1f}%)</b> к тому же месяцу '
                       f'прошлого года.'))
     nw = sum(int(c.get("not_worked") or 0) for c in (a.gosb_cards or []))
@@ -1171,12 +1152,12 @@ def _exec_summary(a: analyze.Analysis, idx: int, titles: dict) -> str:
         # что по организации чего-то не делали: отчёт читает территориальный
         # банк, и строка должна называть резерв, а не упрёк.
         lines.append(("Зона внимания",
-                      f'потенциал <b>+{C.fmt_num(fl_nw)} чел</b> по '
+                      f'потенциал <b>+{C.fmt_num(fl_nw)} ФЛ</b> по '
                       f'{C.fmt_num(nw)} из {C.fmt_num(need)} организаций, '
                       f'отобранных под план, пока не привлечён — это '
-                      f'первоочередной резерв портфеля.' if nw else
+                      f'приоритетные для отработки организации.' if nw else
                       f'весь отобранный под план потенциал — '
-                      f'<b>+{C.fmt_num(fl_need)} чел</b> по {C.fmt_num(need)} '
+                      f'<b>+{C.fmt_num(fl_need)} ФЛ</b> по {C.fmt_num(need)} '
                       + _plural(need, "организации", "организациям",
                                 "организациям")
                       + ' — уже в работе.'))
@@ -1224,9 +1205,9 @@ def _hero(a: analyze.Analysis, idx: int, titles: dict) -> str:
         f'<b>{C.fmt_num(r["fact"])}</b> '
         f'при плане {C.fmt_num(r["plan"])} · '
         f'<b style="color:{_col(r["exec"])}">{_pct(r["exec"])}</b> · '
-        f'{_delta_html(r["fact"] - r["plan"], "чел")}'
-        f'{_wow_chip(a, "rcp", "чел")}</div>'
-        # Бейджа про разрыв до плана здесь нет: gap_rcp — это ровно план минус
+        f'{_delta_html(r["fact"] - r["plan"], "ФЛ")}'
+        f'{_wow_chip(a, "rcp", "ФЛ")}</div>'
+        # Бейджа про GAP до плана здесь нет: gap_rcp — это ровно план минус
         # прогноз, то же число и с тем же знаком уже стоит в строке выше.
         + C.meter(r["exec"])
         + f'<div class="row2 row2-fot">ФОТ: прогноз '
@@ -1258,7 +1239,7 @@ def _wow_num(delta: float, unit: str = "", digits: int = 0,
              eps: float = 0.5) -> str:
     """Изменение величины к прошлой сборке: знак, цвет, единица.
 
-    Ноль в пределах округления — пусто: «+0 чел» читалось бы как настоящее
+    Ноль в пределах округления — пусто: «+0 ФЛ» читалось бы как настоящее
     изменение на ноль, а «без изменений» — как сломанный расчёт.
     """
     if abs(delta) < eps:
@@ -1342,7 +1323,7 @@ def _wow_row(a: analyze.Analysis) -> str:
         return ""
     rcp = w["rcp"]
     parts = []
-    plan = _wow_num(rcp.get("plan", 0), "чел")
+    plan = _wow_num(rcp.get("plan", 0), "ФЛ")
     if plan:
         parts.append(f"план {plan}")
     ex = _wow_pp(rcp.get("exec"))
@@ -1363,7 +1344,7 @@ def _wow_unit(a: analyze.Analysis, unit_id: int, cls: str = "g-wow") -> str:
     if not u:
         return ""
     parts = []
-    fc = _wow_num(u["fc"], "чел")
+    fc = _wow_num(u["fc"], "ФЛ")
     if fc:
         parts.append(f"прогноз {fc}")
     ex = _wow_pp(u.get("exec"))
@@ -1372,7 +1353,7 @@ def _wow_unit(a: analyze.Analysis, unit_id: int, cls: str = "g-wow") -> str:
     if not parts:
         return ""
     tip = (f' title="прогноз в сборке от {C.esc(w.get("full", ""))}: '
-           f'{C.fmt_num(u["was"])} чел"' if u.get("was") else "")
+           f'{C.fmt_num(u["was"])} ФЛ"' if u.get("was") else "")
     return (f'<div class="{cls}"{tip}>Неделя к неделе (к {C.esc(w.get("label", ""))}): '
             + " · ".join(parts) + '</div>')
 
@@ -1434,7 +1415,7 @@ def _kpis(a: analyze.Analysis) -> str:
             cls="kpi",
         )
     # ФОТ в БД — рубли, выводим в млн ₽ (÷ 1e6)
-    cards = (kpi("Получатели (прогноз), чел", a.verdict["rcp"], "rcp")
+    cards = (kpi("Получатели (прогноз), ФЛ", a.verdict["rcp"], "rcp")
              + kpi("Общий ФОТ (прогноз), млн ₽", a.verdict["fot"], "fot", scale=1e6))
     return f'<div class="grid cols-2">{cards}</div>'
 
@@ -1458,7 +1439,7 @@ def _wf_lines(pf: dict, d: dict, conv: float, conv_diag: dict | None = None,
          pf.get("out_kept", 0), -1,
          # имени витрины в подписи нет: читателю отчёта оно ничего не объясняет,
          # а условие отбора объясняет
-         f'{out_lbl} · организации от {bank.OUT_MIN_QTY} чел '
+         f'{out_lbl} · организации от {bank.OUT_MIN_QTY} ФЛ '
          f'за вычетом вернувшихся' if out_lbl else ""),
     ]
     # подсказка идёт классом g-hint, а НЕ .sub: .sub — это стиль подзаголовка
@@ -1497,7 +1478,7 @@ def _portfolio_block(a: analyze.Analysis, ai: str | None = None) -> str:
     note = ('<p class="sub" style="font-size:14px;margin:-4px 0 12px">'
             'Показатели ниже в прогноз не суммируются. Прогноз приходит '
             'готовым, а это независимые факты управления портфелем: '
-            'текущая база и безвозвратные потери.</p>')
+            'текущая база и невозвращённый отток.</p>')
     return C.section("Управление портфелем",
                      _ai(ai)
                      + C.card('<h3>Портфель и потери</h3>' + note + body + total),
@@ -1514,9 +1495,9 @@ def _trend_block(rows: list, title: str) -> str:
     if not rows:
         return ('<div class="gd-note">истории по этой единице нет — '
                 'графики не построены</div>')
-    cap = ('Портфель получателей помесячно, человек: факт и изменение к '
+    cap = ('Портфель получателей помесячно, ФЛ: факт и изменение к '
            'прошлому месяцу' if C.no_plan_all(rows) else
-           'Портфель получателей помесячно, человек: факт, план и отклонение '
+           'Портфель получателей помесячно, ФЛ: факт, план и отклонение '
            'от плана')
     return (
         f'<h4>{C.esc(title)}</h4>'
@@ -1559,13 +1540,13 @@ def _trend_verdict(a: analyze.Analysis) -> str:
         f'<b>Что происходит с портфелем.</b> За {C.esc(first["label"])} — '
         f'{C.esc(last["label"])} портфель '
         f'<b style="color:{"var(--good)" if grew >= 0 else "var(--bad)"}">'
-        f'{"+" if grew >= 0 else "−"}{C.fmt_num(abs(grew))}</b> чел '
+        f'{"+" if grew >= 0 else "−"}{C.fmt_num(abs(grew))}</b> ФЛ '
         f'({"рост" if grew >= 0 else "снижение"} на '
         f'{abs(grew) / first["fact"] * 100:.1f}% к началу периода).'
         if first["fact"] else
         f'<b>Что происходит с портфелем.</b> За {C.esc(first["label"])} — '
         f'{C.esc(last["label"])} портфель изменился на '
-        f'{"+" if grew >= 0 else "−"}{C.fmt_num(abs(grew))} чел.'
+        f'{"+" if grew >= 0 else "−"}{C.fmt_num(abs(grew))} ФЛ.'
     ]
     if len(rows) >= 4:
         near = last["fact"] - rows[-4]["fact"]
@@ -1575,13 +1556,13 @@ def _trend_verdict(a: analyze.Analysis) -> str:
                 else ' Снижения ни в одном месяце периода не было.')
         lines.append(f'За последние три месяца портфель '
                      f'{"вырос" if near >= 0 else "снизился"} на '
-                     f'<b>{C.fmt_num(abs(near))}</b> чел.' + tail)
+                     f'<b>{C.fmt_num(abs(near))}</b> ФЛ.' + tail)
     if cmp_rows and streak:
         gap = max(0.0, cmp_rows[-1]["plan"] - cmp_rows[-1]["fact"])
         lines.append(f'План не выполняется <b>{streak}</b> '
                      + _plural(streak, "месяц", "месяца", "месяцев")
                      + f' подряд, в {C.esc(cmp_rows[-1]["label"])} не хватает '
-                       f'<b>{C.fmt_num(gap)}</b> чел.')
+                       f'<b>{C.fmt_num(gap)}</b> ФЛ.')
     elif cmp_rows and n_miss:
         lines.append(f'План не выполнялся в {n_miss} из {len(cmp_rows)} '
                      + _plural(len(cmp_rows), "месяца", "месяцев", "месяцев")
@@ -1677,7 +1658,7 @@ def _seg_month_matrix(m: dict | None, sid: str = "sm0",
         # НАСЫЩЕННОСТЬ — КЛАССОМ, а не инлайн-стилем. На клетку это экономит под
         # сотню символов, а матриц в документе больше сотни: инлайн-стили давали
         # полтора мегабайта на одно только оформление.
-        mi = f' data-m="{i}"' if full else ""
+        mi = f' data-label="{C.esc(months[i]["short"])}"' + (f' data-m="{i}"' if full else "")
         if not c:
             return f'<td class="sm-c"{mi}>—</td>'
         v = float(c["yoy"])
@@ -1690,8 +1671,10 @@ def _seg_month_matrix(m: dict | None, sid: str = "sm0",
                    if c.get("pct") is not None else "")
             tip = (f' title="факт {C.fmt_num(c["fact"])} · год назад '
                    f'{C.fmt_num(c["prev"])}{C.esc(pct)}"')
+        rate = f'{c["pct"]:+.1f}%'.replace(".", ",") if c.get("pct") is not None else "—"
         return (f'<td class="sm-c{cls}"{mi}{tip}>'
-                f'{"+" if v >= 0 else "−"}{C.fmt_num(abs(v))}</td>')
+                f'{"+" if v >= 0 else "−"}{C.fmt_num(abs(v))}'
+                f'<small class="sm-rate"> {rate}</small></td>')
 
     head = "".join(f'<th class="num sm-c"'
                    + (f' data-m="{i}"' if full else "")
@@ -1771,13 +1754,13 @@ def _trend_compare_line(rows: list) -> str:
               if last.get("yoy_pct") is not None else "")
         # плитка: подпись · число · пояснение (как KPI-плитки макета)
         parts.append(f'<div class="tr-cmp-i"><span>Год к году</span>'
-                     f'<strong>{_wow_num(last["yoy"], "чел") or "0 чел"}'
+                     f'<strong>{_wow_num(last["yoy"], "ФЛ") or "0 ФЛ"}'
                      f'<small>{pc}</small></strong>'
                      f'<i>к тому же месяцу прошлого года</i></div>')
     if last.get("ytd") is not None:
         parts.append(f'<div class="tr-cmp-i"><span>С начала года</span>'
-                     f'<strong>{_wow_num(last["ytd"], "чел") or "0 чел"}</strong>'
-                     f'<i>к {C.fmt_num(last["ytd_base"])} чел на 31 декабря</i>'
+                     f'<strong>{_wow_num(last["ytd"], "ФЛ") or "0 ФЛ"}</strong>'
+                     f'<i>к {C.fmt_num(last["ytd_base"])} ФЛ на 31 декабря</i>'
                      f'</div>')  # остаток, а не сумма месяцев — см. _trend_compare
     if not parts:
         return ""
@@ -1798,8 +1781,8 @@ def _share_bar(share: float, kind: str = "") -> str:
             f'<b>{txt}</b></span>')
 
 
-_IND_COLS = ["отрасль", "организаций", "получателей, чел", "доля портфеля",
-             "в среднем на организацию", "всего сотрудников, чел"]
+_IND_COLS = ["отрасль", "организаций", "получателей, ФЛ", "доля портфеля",
+             "в среднем на организацию", "всего сотрудников, ФЛ"]
 
 
 def _tbl_id(cols: list, rows: list, tid: str) -> str:
@@ -2111,7 +2094,7 @@ def _people_block(st: dict) -> str:
         tot = float(pe.get("size_tot") or 0)
         tiles = _st_dist(
             size, lambda x: C.esc(x["name"]), lambda x: _st_pct(x["share"]),
-            lambda x: f'{C.fmt_num(x["fl"])} чел · {C.fmt_num(x["amt"] / 1e6, digits=1)} млн ₽',
+            lambda x: f'{C.fmt_num(x["fl"])} ФЛ · {C.fmt_num(x["amt"] / 1e6, digits=1)} млн ₽',
             lambda x: f'в среднем {C.fmt_num(x["avg"] / 1000, digits=1)} тыс ₽')
         out.append(_st_panel(
             'Сколько получают',
@@ -2128,8 +2111,8 @@ def _people_block(st: dict) -> str:
         pc = f'{mu["share"] * 100:.1f}'.replace(".", ",")
         multi = mu["two"] + mu["many"]
         tiles = ('<div class="st-tiles">'
-                 + _st_tile("Получают зарплату, человек", C.fmt_num(mu["tot"]),
-                            "за парами «человек и организация»")
+                 + _st_tile("Получают зарплату, ФЛ", C.fmt_num(mu["tot"]),
+                            "за парами «ФЛ и организация»")
                  + _st_tile("В нескольких организациях", C.fmt_num(multi),
                             f"{pc}% людей", focus=True)
                  + _st_tile("В двух организациях", C.fmt_num(mu["two"]))
@@ -2138,11 +2121,11 @@ def _people_block(st: dict) -> str:
         out.append(_st_panel(
             'Сколько за получателями людей',
             tiles
-            + '<div class="gd-note">Получатель в отчёте — это пара «человек и '
+            + '<div class="gd-note">Получатель в отчёте — это пара «ФЛ и '
               'организация», поэтому совместитель считается в портфеле столько раз, '
               'в скольких организациях он числится. Здесь показано, сколько за '
               'этими парами стоит людей. В разрезе по банкам совместитель отнесён '
-              'к одному из своих — иначе один человек попал бы в итог дважды.</div>',
+              'к одному из своих — иначе один ФЛ попал бы в итог дважды.</div>',
             "h5"))
 
     ten = pe.get("tenure") or []
@@ -2150,15 +2133,15 @@ def _people_block(st: dict) -> str:
         tot = float(pe.get("tenure_tot") or 0)
         unknown = float(pe.get("tenure_unknown") or 0)
         note = ('<b>Это давность счёта, а не стаж у работодателя.</b> Счёт мог '
-                'быть открыт раньше, чем человек пришёл в эту организацию, '
-                'поэтому строка отвечает на вопрос «как давно человек получает '
+                'быть открыт раньше, чем ФЛ пришёл в эту организацию, '
+                'поэтому строка отвечает на вопрос «как давно ФЛ получает '
                 'зарплату у нас вообще», а не «сколько он работает здесь».')
         if unknown:
             note += (f' У {C.fmt_num(unknown)} получателей даты открытия счёта '
                      f'в витрине нет — они в распределение не входят.')
         tiles = _st_dist(
             ten, lambda x: C.esc(x["name"]), lambda x: _st_pct(x["share"]),
-            lambda x: f'{C.fmt_num(x["fl"])} чел',
+            lambda x: f'{C.fmt_num(x["fl"])} ФЛ',
             lambda x: f'в среднем {C.fmt_num(x["avg"] / 1000, digits=1)} тыс ₽')
         out.append(_st_panel(
             'Как долго получают зарплату у нас',
@@ -2177,7 +2160,7 @@ def _people_block(st: dict) -> str:
             'Из чего состоит поток зачислений',
             tiles
             + '<div class="gd-note">Крупно — доля в сумме зачислений. Все зачисления на счета клиентов за месяц, '
-              'а не только зарплатные: получателем человек становится по '
+              'а не только зарплатные: получателем ФЛ становится по '
               'закрытому списку видов и сумме выше порога, и здесь видно, что '
               'остаётся за этой границей — пенсии, пособия, прочие выплаты. '
               'Считаются зачисления и суммы, а не люди: одно и то же лицо '
@@ -2213,11 +2196,11 @@ def _structure_section(a: analyze.Analysis, idx: int = 0) -> str:
     if st.get("n_org") is not None and st.get("fl") is not None:
         tiles = [
             _st_tile("Организаций", C.fmt_num(st["n_org"]), "в портфеле"),
-            _st_tile("Получателей", C.fmt_num(st["fl"]), "наших, чел"),
+            _st_tile("Получателей", C.fmt_num(st["fl"]), "наших, ФЛ"),
         ]
         if emp and not_ours:
             tiles += [
-                _st_tile("Сотрудников у клиентов", C.fmt_num(emp), "всего, чел"),
+                _st_tile("Сотрудников у клиентов", C.fmt_num(emp), "всего, ФЛ"),
                 _st_tile("Получают зарплату не у нас", C.fmt_num(not_ours),
                          f"{_st_pct(not_ours / emp)} штата клиентов", tone="warn",
                          focus=True),
@@ -2242,8 +2225,8 @@ def _structure_section(a: analyze.Analysis, idx: int = 0) -> str:
                   for x in st.get("depth") or []]
     depth = (_st_panel(
                  'Насколько глубоко мы в клиентах',
-                 _tbl_id(["обслуживаем штата", unit, "наших получателей, чел",
-                          "всего сотрудников, чел", "из них не наши, чел"],
+                 _tbl_id(["обслуживаем штата", unit, "наших получателей, ФЛ",
+                          "всего сотрудников, ФЛ", "из них не наши, ФЛ"],
                          depth_rows, f"st{idx}-d")
              + '<div class="gd-note">Доля штата клиента, которую обслуживаем мы. '
                'Нижние группы — это не слабая работа, а место, где люди у клиента '
@@ -2256,7 +2239,7 @@ def _structure_section(a: analyze.Analysis, idx: int = 0) -> str:
                  (_share_bar(x["ref"], "dim") if x.get("ref") is not None else "—")]
                 for x in st.get("segs") or []]
     segs = (_st_panel('Состав по сегментам',
-                      _tbl_id(["сегмент", unit, "получателей, чел", "доля портфеля",
+                      _tbl_id(["сегмент", unit, "получателей, ФЛ", "доля портфеля",
                                "в среднем на организацию",
                                "закреплено в эталонной базе"],
                               seg_rows, f"st{idx}-s"))
@@ -2340,7 +2323,7 @@ def _matrix(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> str:
                      for r in gg.itertuples() if int(r.unit_id) in present]
     segs = [s for s in SEG_ORDER if s in set(m.seg_name)]
     # Красная ячейка = западающий сегмент из карточек единицы: тот же порог в одного
-    # получателя (недобор меньше человека — округление, показываем как выполнено).
+    # получателя (GAP меньше человека — округление, показываем как выполнено).
     cells = {(int(row.unit_id), row.seg_name):
              (row.execution_percent if analyze._failing_seg(row.nedobor) else
               max(float(row.execution_percent or 0), 1.0), row.nedobor)
@@ -2382,13 +2365,27 @@ def _matrix(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> str:
         'этого уровня: видно, сколько из общего отклонения приходится на строку.'
         f'{rest}</p>'
         + C.table([f"{C.esc(a.unit_label)} × сегмент", "Выполн.",
-                   "Отклонение, чел", "Доля отклонения"],
+                   "Отклонение, ФЛ", "Доля отклонения"],
                   top, num_cols=[2, 3]))
     # Выгрузка раздела — книгой из трёх листов. На экране матрица отвечает на
     # вопрос «где», а построчный разбор до организации — работа в Excel: в
     # разметку он не едет, берётся из того же словаря, что и раскрытие ячейки.
+    gaps = m[m.nedobor >= 1].sort_values(["nedobor", "execution_percent"], ascending=[False, True])
+    summary = "GAP отсутствует."
+    if not gaps.empty:
+        largest = gaps.iloc[0]
+        lowest = gaps.sort_values("execution_percent", kind="stable").iloc[0]
+
+        def describe(row):
+            return (f"{row.unit_name} · {row.seg_name}, выполнение {_pct(row.execution_percent)}, "
+                    f"GAP {C.fmt_num(row.nedobor)} ФЛ.")
+
+        if lowest.name == largest.name:
+            summary = "Минимальное выполнение и максимальный GAP — " + describe(largest)
+        else:
+            summary = "Минимальное выполнение — " + describe(lowest) + " Максимальный GAP — " + describe(largest)
     return C.section(f"Матрица выполнения {a.unit_label}/сегмент",
-                     _ai(ai)
+                     _ai(summary)
                      + f'<div class="grid cols-2">{heat}{top_tbl}</div>'
                      + _cell_data(a, idx, cells),
                      eyebrow="Диагностика по прогнозу")
@@ -2499,6 +2496,11 @@ def _annual_decline(a: analyze.Analysis, idx: int) -> str:
         counts = (f'<strong class="annual-number">{C.fmt_num(volume)} <small>{unit}</small></strong>'
                   f'<span class="annual-volume">{C.fmt_num(len(clients))} орг.</span>'
                   if known else '<strong>Нет данных по переходам</strong>')
+        if known:
+            explanation = ["Снижение за год", "Переходы за месяц",
+                           f"{C.fmt_num(sum(r[4] for r in partial))} ФЛ за год − "
+                           f"{C.fmt_num(sum(r[5] for r in partial))} ФЛ за месяц по этим организациям"][i]
+            counts += f'<small>{explanation}</small>'
         controls.append(f'<button class="pd-metric" type="button" data-group="{i}" aria-pressed="{str(active).lower()}">'
                         f'<span class="annual-label">{label}</span>{counts}</button>')
         top = []
@@ -2528,14 +2530,14 @@ def _annual_decline(a: analyze.Analysis, idx: int) -> str:
 
 
 def _gap_cell(v: float) -> str:
-    """Ячейка недобора. План выполнен (недобор ≤ 0) — ставим «—», а не «−0»."""
+    """Ячейка GAP. План выполнен (GAP ≤ 0) — ставим «—», а не «−0»."""
     return "—" if v <= 0.5 else "−" + C.fmt_num(v)
 
 
 def _seg_badge(s: dict) -> str:
     """Бейдж сегмента: имя + выполнение, цвет по статусу — состояние не кодируется
     одним лишь цветом. При 99.5–99.9% показываем десятую долю, иначе рядом с
-    недобором стояло бы «100%»."""
+    GAP стояло бы «100%»."""
     return C.badge(f'{s["seg"]} {_pct(s["exec"])}', C.status_of(s["exec"]))
 
 
@@ -2614,7 +2616,7 @@ def _org_rows(rows: list, key: str, tail_n: int, tail_fl: float,
             f'<span class="gd-why">{C.esc(why_fn(r)) or "—"}</span></div>')
     if tail_n:
         out.append(f'<div class="gd-note">ещё {C.fmt_num(tail_n)} орг. на '
-                   f'{C.fmt_num(tail_fl)} чел {C.esc(tail_txt)}</div>')
+                   f'{C.fmt_num(tail_fl)} ФЛ {C.esc(tail_txt)}</div>')
     return "".join(out)
 
 
@@ -2648,7 +2650,7 @@ def _why_size(r: dict) -> str:
     выборки, «отработка неизвестна» — месяц оттока в окно воронки не попал. Подменять
     второе первым нельзя, это разные утверждения.
     """
-    parts = [f'сейчас {C.fmt_num(r["cur"])} чел']
+    parts = [f'сейчас {C.fmt_num(r["cur"])} ФЛ']
     months = r.get("out_months") or []
     if months:
         shown = ", ".join(months[:3])
@@ -2676,7 +2678,7 @@ def _out_group(g: dict) -> str:
     организации, — числа групп и числа организаций стоят в одной вертикали.
 
     Покрытие внутри списка не подписываем: сколько организаций в группе и сколько
-    в них человек, уже сказано в шапке — повторять это строкой ниже незачем.
+    в них ФЛ, уже сказано в шапке — повторять это строкой ниже незачем.
     """
     work = (f'можно работать: {g["work_n"]} орг (−{C.fmt_num(g["work_fl"])})'
             if g["work_n"] else "работать не с кем — вне зоны влияния")
@@ -2707,7 +2709,7 @@ def _group_html(g: dict, work: str, key: str, why,
     печати и в выгрузке PDF группы раскрываются целиком, там прятать нечего.
 
     Покрытие внутри списка не подписываем: сколько организаций в группе и сколько
-    в них человек, уже сказано в шапке — повторять это строкой ниже незачем.
+    в них ФЛ, уже сказано в шапке — повторять это строкой ниже незачем.
     """
     sub = f'{g["sub"]} · {g["share"] * 100:.0f}% блока · {work}'
     return (
@@ -2823,19 +2825,19 @@ def _gd_verdict(c: dict, det: dict, d: dict, flow: dict | None,
     lines = []
     if not plan:
         lines.append(f'Плана по получателям на этот месяц у {C.esc(unit_label)} нет — '
-                     f'прогноз {C.fmt_num(fc)} чел.')
+                     f'прогноз {C.fmt_num(fc)} ФЛ.')
     elif gap >= 1:
         lines.append(f'План не выполняется: прогноз <b>{C.fmt_num(fc)}</b> при плане '
                      f'{C.fmt_num(plan)} — <b style="color:{_col(ex)}">{_pct(ex)}</b>, '
-                     f'не хватает <b>{C.fmt_num(gap)}</b> чел.')
+                     f'не хватает <b>{C.fmt_num(gap)}</b> ФЛ.')
     else:
         lines.append(f'План выполняется: прогноз <b>{C.fmt_num(fc)}</b> при плане '
                      f'{C.fmt_num(plan)} — <b style="color:{_col(ex)}">{_pct(ex)}</b>, '
-                     f'{_delta_html(fc - plan, "чел")}.')
+                     f'{_delta_html(fc - plan, "ФЛ")}.')
 
     bad = c.get("segs_bad") or []
     if bad:
-        names = ", ".join(f'{C.esc(s["seg"])} (−{C.fmt_num(abs(s["nedobor"]))} чел)'
+        names = ", ".join(f'{C.esc(s["seg"])} (−{C.fmt_num(abs(s["nedobor"]))} ФЛ)'
                           for s in bad[:3])
         tail = (f' и ещё {len(bad) - 3} '
                 + _plural(len(bad) - 3, "сегмент", "сегмента", "сегментов")
@@ -2849,21 +2851,21 @@ def _gd_verdict(c: dict, det: dict, d: dict, flow: dict | None,
 
     if c.get("n_need"):
         filler = (f'; из них в других сегментах подразделения — '
-                  f'{c["filler_n"]} орг (+{C.fmt_num(c["filler_fl"])} чел)'
+                  f'{c["filler_n"]} орг (+{C.fmt_num(c["filler_fl"])} ФЛ)'
                   if c.get("filler_n") else "")
         lines.append(f'Под план отобрано <b>{c["n_need"]}</b> '
                      + _plural(c["n_need"], "организация", "организации", "организаций")
-                     + f' на +{C.fmt_num(c["fl_need"])} чел: привлечь '
+                     + f' на +{C.fmt_num(c["fl_need"])} ФЛ: привлечь '
                      f'{c["n_attract"]}, вернуть {c["n_return"]}{filler}.')
 
     out_tot, out_n = det.get("out_tot") or 0, det.get("out_n_all") or 0
     if out_tot:
         yoy = det.get("yoy_total") or 0
         yoy_txt = (f' Год к году портфель {"+" if yoy > 0 else "−"}'
-                   f'{C.fmt_num(abs(yoy))} чел.' if yoy else "")
+                   f'{C.fmt_num(abs(yoy))} ФЛ.' if yoy else "")
         lines.append(f'Потери за три закрытых месяца '
                      f'({C.esc((d or {}).get("out_label", ""))}) — '
-                     f'<b>{C.fmt_num(out_tot)}</b> чел в {C.fmt_num(out_n)} '
+                     f'<b>{C.fmt_num(out_tot)}</b> ФЛ в {C.fmt_num(out_n)} '
                      + _plural(out_n, "организации", "организациях", "организациях")
                      + '.' + yoy_txt)
 
@@ -2872,28 +2874,28 @@ def _gd_verdict(c: dict, det: dict, d: dict, flow: dict | None,
     if u and u.get("base"):
         net = u["net"]
         lines.append(f'Переток за {C.month_ru((flow or {}).get("m_cur", ""))}: '
-                     f'перестали получать {C.fmt_num(u["left"])} чел, из них '
+                     f'перестали получать {C.fmt_num(u["left"])} ФЛ, из них '
                      f'<b>{C.fmt_num(u["gone"])}</b> не получают зарплату нигде; '
                      f'начали {C.fmt_num(u["came"])} — '
                      + ('портфель без изменений.' if abs(net) < 0.5 else
                         f'чистое изменение '
-                        f'{"+" if net > 0 else "−"}{C.fmt_num(abs(net))} чел.'))
+                        f'{"+" if net > 0 else "−"}{C.fmt_num(abs(net))} ФЛ.'))
 
     if gap >= 1 and c.get("n_need"):
-        # «Взять в работу отобранные организации» без чисел — это не поручение,
+        # «Взять в работу организации из рекомендаций» без чисел — это не поручение,
         # а напоминание. Поручение — это сколько организаций, что они дают и
         # сколько из них пока не в работе.
         nw = int(c.get("not_worked") or 0)
         fl_nw = float(c.get("fl_not_worked") or 0)
-        tail = (f'; первоочередной резерв — непривлечённый потенциал '
-                f'+{C.fmt_num(fl_nw)} чел по {nw} из них' if nw else '')
+        tail = (f'; в приоритете организации без активностей с потенциалом '
+                f'+{C.fmt_num(fl_nw)} ФЛ по {nw} из них' if nw else '')
         act = (f'Что делать: взять в работу {c["n_need"]} '
                + _plural(c["n_need"], "отобранную организацию",
-                         "отобранные организации", "отобранных организаций")
-               + f' (+{C.fmt_num(c["fl_need"])} чел), приоритет — сегменты с '
+                         "организации из рекомендаций", "отобранных организаций")
+               + f' (+{C.fmt_num(c["fl_need"])} ФЛ), приоритет — сегменты с '
                  f'невыполнением плана{tail}.')
     elif gap >= 1:
-        act = ('Что делать: отобранные организации закрывают отклонение не '
+        act = ('Что делать: организации из рекомендаций закрывают отклонение не '
                'полностью — отрабатывать список целиком и пополнять воронку '
                'новыми кандидатами.')
     elif bad:
@@ -2929,9 +2931,9 @@ def _gd_structure(det: dict) -> str:
     if st.get("n_org") is not None and st.get("fl") is not None:
         emp, not_ours = float(st.get("emp") or 0), float(st.get("not_ours") or 0)
         tiles = [_st_tile("Организаций", C.fmt_num(st["n_org"]), "в портфеле"),
-                 _st_tile("Получателей", C.fmt_num(st["fl"]), "наших, чел")]
+                 _st_tile("Получателей", C.fmt_num(st["fl"]), "наших, ФЛ")]
         if emp and not_ours:
-            tiles += [_st_tile("Сотрудников у клиентов", C.fmt_num(emp), "всего, чел"),
+            tiles += [_st_tile("Сотрудников у клиентов", C.fmt_num(emp), "всего, ФЛ"),
                       _st_tile("Получают зарплату не у нас", C.fmt_num(not_ours),
                                f"{_st_pct(not_ours / emp)} штата клиентов",
                                tone="warn", focus=True)]
@@ -2943,7 +2945,7 @@ def _gd_structure(det: dict) -> str:
         unknown = [x for x in inds if x["name"] == analyze.IND_UNKNOWN]
         rows = [[C.esc(x["name"]), C.fmt_num(x["n"]), C.fmt_num(x["fl"]),
                  _share_bar(x["share"])] for x in named + unknown]
-        out.append(C.table(["отрасль", "организаций", "получателей, чел",
+        out.append(C.table(["отрасль", "организаций", "получателей, ФЛ",
                             "доля портфеля"], rows, num_cols=[1, 2, 3]))
         if len(inds) > len(named) + len(unknown):
             out.append(f'<div class="gd-note">Показаны пять крупнейших отраслей '
@@ -2954,7 +2956,7 @@ def _gd_structure(det: dict) -> str:
                  C.fmt_num(x["rest"])] for x in depth]
         out.append('</div><div class="gd-block"><h4>Насколько глубоко мы в клиентах</h4>'
                    + C.table(["обслуживаем штата", "организаций",
-                              "наших получателей, чел", "из них не наши, чел"],
+                              "наших получателей, ФЛ", "из них не наши, ФЛ"],
                              rows, num_cols=[1, 2, 3]))
     out.append('</div>')
     return "".join(out)
@@ -3007,9 +3009,9 @@ def _scenario(c: dict, det: dict | None) -> dict:
 def _gd_scenario(c: dict, det: dict | None, idx: int, unit_label: str) -> str:
     """Блок «Сценарий достижения плана» в карточке подразделения.
 
-    Карточка показывала отдельно отклонение, отдельно отобранные организации и
+    Карточка показывала отдельно отклонение, отдельно организации из рекомендаций и
     отдельно потери — связать их в один ответ «что сделать, чтобы выйти на
-    план» читатель должен был сам. Сценарий ставит те же числа шагами: разрыв →
+    план» читатель должен был сам. Сценарий ставит те же числа шагами: GAP →
     чем закрываем → с чего начать → что не закрывается → успеваем ли по темпу.
 
     ПОИМЁННЫЙ СПИСОК НЕ ДУБЛИРУЕТСЯ. Организации живут в разделе уровня, и у его
@@ -3020,28 +3022,28 @@ def _gd_scenario(c: dict, det: dict | None, idx: int, unit_label: str) -> str:
     sc = _scenario(c, det)
     steps = []
 
-    # 1. Разрыв — то же число, что в заголовке карточки.
+    # 1. GAP — то же число, что в заголовке карточки.
     if sc["gap"] >= 1:
-        txt = (f'Не хватает <b>{C.fmt_num(sc["gap"])}</b> чел до плана '
+        txt = (f'Не хватает <b>{C.fmt_num(sc["gap"])}</b> ФЛ до плана '
                f'({C.fmt_num(c["forecast"])} из {C.fmt_num(c["plan"])}).')
         if sc["gap_seg"] > sc["gap"] + 1:
-            txt += (f' В сегментах с невыполнением плана недобор больше — '
-                    f'{C.fmt_num(sc["gap_seg"])} чел: часть сегментов перевыполняет.')
+            txt += (f' В сегментах с невыполнением плана GAP больше — '
+                    f'{C.fmt_num(sc["gap_seg"])} ФЛ: часть сегментов перевыполняет.')
     elif sc["gap_seg"] > 0:
-        txt = (f'План подразделения выполняется (+{C.fmt_num(sc["buf"])} чел к плану), '
-               f'но в отдельных сегментах недобор {C.fmt_num(sc["gap_seg"])} чел.')
+        txt = (f'План подразделения выполняется (+{C.fmt_num(sc["buf"])} ФЛ к плану), '
+               f'но в отдельных сегментах GAP {C.fmt_num(sc["gap_seg"])} ФЛ.')
     else:
         txt = (f'План выполняется во всех сегментах, запас к плану '
-               f'<b>+{C.fmt_num(sc["buf"])}</b> чел.')
-    steps.append(("Разрыв", txt))
+               f'<b>+{C.fmt_num(sc["buf"])}</b> ФЛ.')
+    steps.append(("GAP", txt))
 
     # 2. Чем закрываем.
     if c.get("n_need"):
         txt = (f'Отобрано <b>{C.fmt_num(c["n_need"])}</b> '
                + _plural(int(c["n_need"]), "организация", "организации", "организаций")
-               + f' на <b>+{C.fmt_num(sc["fl_need"])}</b> чел: привлечь '
-                 f'{C.fmt_num(c["n_attract"])} орг (+{C.fmt_num(c["fl_attract"])} чел), '
-                 f'вернуть {C.fmt_num(c["n_return"])} орг (+{C.fmt_num(c["fl_return"])} чел). '
+               + f' на <b>+{C.fmt_num(sc["fl_need"])}</b> ФЛ: привлечь '
+                 f'{C.fmt_num(c["n_attract"])} орг (+{C.fmt_num(c["fl_attract"])} ФЛ), '
+                 f'вернуть {C.fmt_num(c["n_return"])} орг (+{C.fmt_num(c["fl_return"])} ФЛ). '
                  f'ФОТ отобранных — около {C.fmt_num(c["fot_need"])} млн ₽.')
         if sc["cover"] is not None:
             txt += (f' Это <b>{sc["cover"] * 100:.0f}%</b> отклонения в сегментах '
@@ -3055,7 +3057,7 @@ def _gd_scenario(c: dict, det: dict | None, idx: int, unit_label: str) -> str:
         steps.append(("С чего начать",
                       f'Первыми эффект дают <b>{C.fmt_num(nw)}</b> из отобранных '
                       f'организаций, по которым активностей за три закрытых месяца '
-                      f'не было: <b>+{C.fmt_num(c.get("fl_not_worked") or 0)}</b> чел. '
+                      f'не было: <b>+{C.fmt_num(c.get("fl_not_worked") or 0)}</b> ФЛ. '
                       f'Это уже отобранный потенциал, новых кандидатов он не требует.'))
     elif act.get("act_n"):
         steps.append(("С чего начать",
@@ -3069,7 +3071,7 @@ def _gd_scenario(c: dict, det: dict | None, idx: int, unit_label: str) -> str:
             (f'{sg} (хватает на {cov * 100:.0f}%)' if cov is not None
              else f'{sg} (отобранных организаций нет)') for sg, cov in sc["lack"][:3])
         steps.append(("Что не закрывается",
-                      f'<b>{C.fmt_num(sc["rest"])}</b> чел отобранными организациями '
+                      f'<b>{C.fmt_num(sc["rest"])}</b> ФЛ отобранными организациями '
                       f'не закрываются'
                       + (f': {C.esc(names)}' if names else "")
                       + '. Под эту часть нужны новые кандидаты в воронку.'))
@@ -3081,24 +3083,9 @@ def _gd_scenario(c: dict, det: dict | None, idx: int, unit_label: str) -> str:
     # 5. Темп и удержание — успеваем ли при том, как идут дела сейчас.
     if sc["pace"] is not None:
         sign = "+" if sc["pace"] >= 0 else "−"
-        pace_txt = (f'Последние {sc["pace_n"]} месяца портфель менялся на '
-                    f'<b>{sign}{C.fmt_num(abs(sc["pace"]))}</b> чел в месяц. ')
-        if sc["months"]:
-            pace_txt += (f'При таком темпе разрыв закрывается примерно за '
-                         f'<b>{sc["months"]:.1f}</b> мес — за счёт одной динамики, '
-                         f'без дополнительной работы по организациям.')
-        elif sc["gap"] >= 1:
-            pace_txt += 'При таком темпе разрыв сам не закрывается.'
-        elif sc["pace"] < 0:
-            # план выполняется, но портфель убывает: запас к плану конечен, и
-            # сказать «темпом поддерживается» здесь было бы прямой неправдой
-            left = (sc["buf"] / abs(sc["pace"])) if sc["buf"] > 0 else 0
-            pace_txt += (f'Портфель убывает: при таком темпе запас к плану '
-                         f'исчерпается примерно за <b>{left:.1f}</b> мес.'
-                         if left >= 0.1 else
-                         'Портфель убывает — запас к плану уже на исходе.')
-        else:
-            pace_txt += 'Запас к плану этим темпом поддерживается.'
+        pace_txt = (f'Среднее изменение портфеля за последние {sc["pace_n"]} мес. — '
+                    f'<b>{sign}{C.fmt_num(abs(sc["pace"]))}</b> ФЛ в месяц. ')
+
         steps.append(("Темп", pace_txt))
     if sc["gap"] < 1 and sc["out_tot"]:
         warn = (' — это больше запаса к плану, и при повторении потерь план уходит '
@@ -3106,7 +3093,7 @@ def _gd_scenario(c: dict, det: dict | None, idx: int, unit_label: str) -> str:
                 ' — запас к плану это перекрывает')
         steps.append(("Удержание",
                       f'Потери за три закрытых месяца — <b>{C.fmt_num(sc["out_tot"])}</b> '
-                      f'чел{warn}.'))
+                      f'ФЛ{warn}.'))
 
     if not steps:
         return ""
@@ -3158,7 +3145,7 @@ def _gosb_dialog(c: dict, det: dict, d: dict, uid: str, unit_label: str = "ГО�
                 '<div class="gd-note">просевших за год организаций нет</div>')
     yoy_head = (f'<h4>Портфель год к году: '
                 f'<span style="color:{"var(--bad)" if yoy < 0 else "var(--good)"}">'
-                f'{"−" if yoy < 0 else "+"}{C.fmt_num(abs(yoy))} чел</span>'
+                f'{"−" if yoy < 0 else "+"}{C.fmt_num(abs(yoy))} ФЛ</span>'
                 f' · снижение у {C.fmt_num(det.get("yoy_n_all", 0))} орг на '
                 f'−{C.fmt_num(abs(det.get("yoy_down_tot", 0)))}</h4>'
                 + _orgs_source_note(SimpleNamespace(dates=d),
@@ -3171,7 +3158,7 @@ def _gosb_dialog(c: dict, det: dict, d: dict, uid: str, unit_label: str = "ГО�
             # не .gd-note: это главная строка шапки, а цвет подписи делал её нечитаемой
             f'<div class="gd-fc">Прогноз <b>{C.fmt_num(pf["forecast"])}</b> из плана '
             f'{C.fmt_num(pf["plan"])} · <b style="color:{_col(pf.get("exec"))}">'
-            f'{_pct(pf.get("exec"))}</b> · {_delta_html(pf["forecast"] - pf["plan"], "чел")}'
+            f'{_pct(pf.get("exec"))}</b> · {_delta_html(pf["forecast"] - pf["plan"], "ФЛ")}'
             f'</div>{wow}</div>'
             f'<div class="gd-head-actions">'
             f'<button type="button" class="gd-export" onclick="event.stopPropagation();'
@@ -3193,17 +3180,17 @@ def _gosb_dialog(c: dict, det: dict, d: dict, uid: str, unit_label: str = "ГО�
             # Сценарий стоит сразу за матрицей — тем же порядком, что разделы
             # уровня: сначала «где план не выполняется», сразу за ним «что с этим
             # делать». Отток, год к году и переток идут ниже: они объясняют,
-            # откуда разрыв взялся, а не чем его закрывать.
+            # откуда GAP взялся, а не чем его закрывать.
             + _gd_scenario(c, det, idx, unit_label)
 
             + f'<div class="gd-block"><h4>Отток по причинам — всего '
-            f'{C.fmt_num(det["out_tot"])} чел, {C.fmt_num(n_out)} орг</h4>'
+            f'{C.fmt_num(det["out_tot"])} ФЛ, {C.fmt_num(n_out)} орг</h4>'
             + _gd_help(
                 f'<b>Что за число.</b> Сотрудники организаций, которые за три закрытых '
                 f'месяца ({C.esc((d or {}).get("out_label", ""))}) перестали получать '
                 f'зарплату в банке и до конца периода не вернулись. Если часть людей '
                 f'вернулась, в потери идёт только разница.',
-                '<b>Кто попадает в блок.</b> Организации, потерявшие от трёх человек: '
+                '<b>Кто попадает в блок.</b> Организации, потерявшие от трёх ФЛ: '
                 'уход одного-двух — это текучка, и разбирать её поимённо смысла нет.',
                 '<b>Группы.</b> «Ушли и не вернулись» и «Вернулись частично» вместе '
                 'покрывают блок целиком. «Ушли в последнем закрытом месяце» — срез той '
@@ -3257,7 +3244,7 @@ def _gosb_dialog(c: dict, det: dict, d: dict, uid: str, unit_label: str = "ГО�
         # не .gd-note: это главная строка шапки, а цвет подписи делал её нечитаемой
         f'<div class="gd-fc">Прогноз <b>{C.fmt_num(pf["forecast"])}</b> из плана '
         f'{C.fmt_num(pf["plan"])} · <b style="color:{_col(pf.get("exec"))}">'
-        f'{_pct(pf.get("exec"))}</b> · {_delta_html(pf["forecast"] - pf["plan"], "чел")}'
+        f'{_pct(pf.get("exec"))}</b> · {_delta_html(pf["forecast"] - pf["plan"], "ФЛ")}'
         f'</div>{wow}</div>'
         f'<div class="gd-head-actions">'
         f'<button type="button" class="gd-export" onclick="event.stopPropagation();'
@@ -3274,27 +3261,27 @@ def _gosb_dialog(c: dict, det: dict, d: dict, uid: str, unit_label: str = "ГО�
     tone = lambda v: "positive" if v > 0 else ("negative" if v < 0 else "")
     kpis = ('<div class="st-kpis gp-kpis">'
             + _st_tile("Прогноз", C.fmt_num(pf["forecast"]),
-                       f'план {C.fmt_num(pf["plan"])} чел')
+                       f'план {C.fmt_num(pf["plan"])} ФЛ')
             + _st_tile("Выполнение плана", _pct(pf.get("exec")), "прогноз ÷ план",
                        tone=ex_tone, focus=True)
             + _st_tile("Отклонение к плану", f'{sgn(gap)}{C.fmt_num(abs(gap))}',
-                       "чел", tone=tone(gap))
+                       "ФЛ", tone=tone(gap))
             + _st_tile("Год к году", f'{sgn(yoy)}{C.fmt_num(abs(yoy))}',
-                       "чел к тому же месяцу", tone=tone(yoy))
+                       "ФЛ к тому же месяцу", tone=tone(yoy))
             + _st_tile("Потери за 3 месяца", C.fmt_num(det["out_tot"]),
-                       f'чел · {C.fmt_num(n_out)} орг, не вернулись',
+                       f'ФЛ · {C.fmt_num(n_out)} орг, не вернулись',
                        tone="negative" if det["out_tot"] else "")
             + '</div>')
 
     out_block = (
         f'<div class="gd-block"><h4>Отток по причинам — всего '
-        f'{C.fmt_num(det["out_tot"])} чел, {C.fmt_num(n_out)} орг</h4>'
+        f'{C.fmt_num(det["out_tot"])} ФЛ, {C.fmt_num(n_out)} орг</h4>'
         + _gd_help(
             f'<b>Что за число.</b> Сотрудники организаций, которые за три закрытых '
             f'месяца ({C.esc((d or {}).get("out_label", ""))}) перестали получать '
             f'зарплату в банке и до конца периода не вернулись. Если часть людей '
             f'вернулась, в потери идёт только разница.',
-            '<b>Кто попадает в блок.</b> Организации, потерявшие от трёх человек: '
+            '<b>Кто попадает в блок.</b> Организации, потерявшие от трёх ФЛ: '
             'уход одного-двух — это текучка, и разбирать её поимённо смысла нет.',
             '<b>Группы.</b> «Ушли и не вернулись» и «Вернулись частично» вместе '
             'покрывают блок целиком. «Ушли в последнем закрытом месяце» — срез той '
@@ -3408,7 +3395,7 @@ def _gd_structure_tb(det: dict) -> str:
         unknown = [x for x in inds if x["name"] == analyze.IND_UNKNOWN]
         rows = [[C.esc(x["name"]), C.fmt_num(x["n"]), C.fmt_num(x["fl"]),
                  _share_bar(x["share"])] for x in named + unknown]
-        out.append(C.table(["отрасль", "организаций", "получателей, чел",
+        out.append(C.table(["отрасль", "организаций", "получателей, ФЛ",
                             "доля портфеля"], rows, num_cols=[1, 2, 3]))
         if len(inds) > len(named) + len(unknown):
             out.append(f'<div class="gd-note">Показаны пять крупнейших отраслей '
@@ -3419,7 +3406,7 @@ def _gd_structure_tb(det: dict) -> str:
                  C.fmt_num(x["rest"])] for x in depth]
         out.append('<h5>Насколько глубоко мы в клиентах</h5>'
                    + C.table(["обслуживаем штата", "организаций",
-                              "наших получателей, чел", "из них не наши, чел"],
+                              "наших получателей, ФЛ", "из них не наши, ФЛ"],
                              rows, num_cols=[1, 2, 3]))
     out.append('</div>')
     return "".join(out)
@@ -3458,7 +3445,7 @@ def _gd_flow_tb(flow: dict | None, unit_id: int, unit_label: str) -> str:
             f'<b style="color:var(--good)">{C.fmt_num(row["came"])}</b>',
             (f'<b style="color:{"var(--good)" if net > 0 else "var(--bad)"}">'
              f'{"+" if net > 0 else "−"}{C.fmt_num(abs(net))}</b>' if net else "0")])
-    seg_tbl = (C.table(["Сегмент", "было, чел", "перестали", "из них совсем",
+    seg_tbl = (C.table(["Сегмент", "было, ФЛ", "перестали", "из них совсем",
                         "в другой организации", "ниже порога", "незарплатные",
                         "начали", "чистое изменение"], srows,
                        num_cols=[1, 2, 3, 4, 5, 6, 7, 8]) if srows else "")
@@ -3467,7 +3454,7 @@ def _gd_flow_tb(flow: dict | None, unit_id: int, unit_label: str) -> str:
     sign = "+" if net > 0 else ("−" if net < 0 else "")
     lead = (f'<p class="g-act" style="margin:0 0 10px">В '
             f'{C.month_ru(f.get("m_prev", ""), "pre")} зарплату здесь получали '
-            f'<b>{C.fmt_num(u["base"])}</b> человек. За '
+            f'<b>{C.fmt_num(u["base"])}</b> ФЛ. За '
             f'{C.month_ru(f.get("m_cur", ""))} перестали '
             f'<b style="color:var(--bad)">{C.fmt_num(u["left"])}</b>, из них '
             f'<b>{C.fmt_num(u["gone"])}</b> не получают зарплату нигде; начали '
@@ -3480,7 +3467,7 @@ def _gd_flow_tb(flow: dict | None, unit_id: int, unit_label: str) -> str:
     krows = [[C.esc(t), C.fmt_num(v),
               f'{v / u["left"] * 100:.0f}%' if u["left"] else "—"]
              for t, v in kinds if v]
-    k_tbl = C.table(["Куда делись ушедшие", "чел", "доля ушедших"], krows,
+    k_tbl = C.table(["Куда делись ушедшие", "ФЛ", "доля ушедших"], krows,
                     num_cols=[1, 2]) if krows else ""
     return (f'<div class="gd-block"><h4>Переток ФЛ — {C.esc(unit_label)} в разрезе '
             f'сегментов</h4>{lead}{k_tbl}'
@@ -3501,7 +3488,7 @@ def _gp_seg_tiles(c: dict) -> str:
     """Выполнение по сегментам плитками — как бейджи КСБ/ММБ/РГС на макете.
 
     Плитка на сегмент: крупно выполнение (цвет по тем же порогам, что везде в
-    отчёте), ниже прогноз из плана и недобор. Западающие сегменты стоят первыми
+    отчёте), ниже прогноз из плана и GAP. Западающие сегменты стоят первыми
     — в том же порядке, что в матрице вкладки «Выполнение плана».
     """
     segs = c.get("segs") or []
@@ -3515,7 +3502,7 @@ def _gp_seg_tiles(c: dict) -> str:
         tiles.append(_st_tile(
             C.esc(sg["seg"]), _pct(sg["exec"]),
             f'{C.fmt_num(sg["forecast"])} из {C.fmt_num(sg["plan"])}',
-            (f'недобор {C.fmt_num(gap)} чел' if gap >= 1 else "план выполняется"),
+            (f'GAP {C.fmt_num(gap)} ФЛ' if gap >= 1 else "план выполняется"),
             tone=tone.get(st, ""), focus=bool(sg.get("failing"))))
     return ('<div class="gd-block"><h4>Выполнение по сегментам</h4>'
             '<div class="st-tiles gp-segs">' + "".join(tiles) + '</div></div>')
@@ -3587,7 +3574,7 @@ def _problem_gosb(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> s
             head_badge = C.badge(f'план выполняется, не выполнен в сегментах: '
                                  f'{", ".join(s["seg"] for s in c["segs_bad"][:3])}', "warn")
         else:
-            head_badge = C.badge("−" + C.fmt_num(c["gap"]) + " чел до плана", st)
+            head_badge = C.badge("−" + C.fmt_num(c["gap"]) + " ФЛ до плана", st)
         filler = (f' · из них в других сегментах подразделения: '
                   f'<b>{c["filler_n"]}</b> орг (+{C.fmt_num(c["filler_fl"])})'
                   if c["filler_n"] else "")
@@ -3597,13 +3584,13 @@ def _problem_gosb(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> s
         # процент не сходится с числами выше.
         cover = (c["fl_need"] / c["gap_seg"]) if c["gap_seg"] > 0 else None
         short = (f' · покрывает <b>{cover*100:.0f}%</b> отклонения в сегментах '
-                 f'с невыполнением плана ({C.fmt_num(c["gap_seg"])} чел), '
+                 f'с невыполнением плана ({C.fmt_num(c["gap_seg"])} ФЛ), '
                  f'остальное — за счёт новых кандидатов'
                  if cover is not None and cover < 0.999 else "")
         do = (
             f'<div class="g-do">Итого под план: <b>{c["n_need"]}</b> '
             f'{_plural(c["n_need"], "организация", "организации", "организаций")} '
-            f'(+{C.fmt_num(c["fl_need"])} чел, привлечь {c["n_attract"]} / '
+            f'(+{C.fmt_num(c["fl_need"])} ФЛ, привлечь {c["n_attract"]} / '
             f'вернуть {c["n_return"]}) · ФОТ <b>~{C.fmt_num(c["fot_need"])}</b> млн ₽'
             f'{filler}{short}</div>'
             f'{note_html}'
@@ -3633,7 +3620,7 @@ def _problem_gosb(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> s
             f'<span class="g-ex {st}"><i>прогноз</i>{_pct(c["exec"])}</span></div>'
             + C.meter(c["exec"])
             + f'<div class="g-fc">{C.fmt_num(c["forecast"])} из '
-              f'{C.fmt_num(c["plan"])} · {_delta_html(c["forecast"] - c["plan"], "чел")}'
+              f'{C.fmt_num(c["plan"])} · {_delta_html(c["forecast"] - c["plan"], "ФЛ")}'
               f'</div>'
             # куда сдвинулся прогноз этой единицы с прошлой сборки: по карточкам
             # видно, где неделя что-то изменила, а где всё стоит на месте
@@ -3649,7 +3636,7 @@ def _problem_gosb(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> s
         # разметкой, переключатель «по алфавиту» возвращает алфавитный, и ни то
         # ни другое не требует пересборки отчёта.
         # Ключ порядка — ВЫПОЛНЕНИЕ В ПРОЦЕНТАХ, а не отклонение в людях:
-        # крупное подразделение с отклонением в тысячу человек может идти на
+        # крупное подразделение с отклонением в тысячу ФЛ может идти на
         # 99%, а небольшое с отклонением в сотню — на 90%, и хуже дела именно
         # у второго. Число людей осталось вторым ключом — для равных процентов.
         ex = float(c["exec"] or 0)
@@ -3670,7 +3657,7 @@ def _problem_gosb(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> s
     by_gap = sorted(cards, key=lambda x: (x[0], x[1], x[2]))
     html = "".join(x[3] for x in by_gap)
     # Сценарии рядом: карточка отвечает по одному подразделению, а руководителю
-    # уровня нужно сравнить их между собой — где разрыв больше, где отобранного
+    # уровня нужно сравнить их между собой — где GAP больше, где отобранного
     # не хватает, где отобранное лежит без работы. Те же числа, что в карточках,
     # поэтому таблица свёрнута: она для сравнения, а не для чтения подряд.
     srows, n_short, n_idle = [], 0, 0
@@ -3693,16 +3680,16 @@ def _problem_gosb(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> s
         ])
     scen_tbl = (
         f'<details class="scn-wrap"><summary>Сценарии по всем {C.esc(unit)}: '
-        f'разрыв, чем закрывается и что остаётся</summary>'
+        f'GAP, чем закрывается и что остаётся</summary>'
         f'<p class="scn-lead">Те же числа, что в карточках, одной таблицей — '
         f'чтобы сравнить подразделения между собой. Колонка «не закрывается» '
         f'в сумме и есть остаток из цепочки решения на первом экране: избыток '
-        f'отобранного в одном подразделении не закрывает недобор в другом. '
-        f'{"Отобранного потенциала не хватает на весь недобор в " + C.fmt_num(n_short) + " " + _plural(n_short, "подразделении", "подразделениях", "подразделениях") + ". " if n_short else ""}'
-        f'{"Отобранные организации без активностей за три месяца есть в " + C.fmt_num(n_idle) + " " + _plural(n_idle, "подразделении", "подразделениях", "подразделениях") + "." if n_idle else ""}</p>'
-        + C.table([C.esc(unit), "выполнение", "разрыв, чел",
-                   "недобор в сегментах, чел", "отобрано, орг", "эффект, чел",
-                   "покрытие", "не закрывается, чел", "без активностей, орг"],
+        f'отобранного в одном подразделении не закрывает GAP в другом. '
+        f'{"Отобранного потенциала не хватает на весь GAP в " + C.fmt_num(n_short) + " " + _plural(n_short, "подразделении", "подразделениях", "подразделениях") + ". " if n_short else ""}'
+        f'{"Организации из рекомендаций без активностей за три месяца есть в " + C.fmt_num(n_idle) + " " + _plural(n_idle, "подразделении", "подразделениях", "подразделениях") + "." if n_idle else ""}</p>'
+        + C.table([C.esc(unit), "выполнение", "GAP, ФЛ",
+                   "GAP в сегментах, ФЛ", "отобрано, орг", "эффект, ФЛ",
+                   "покрытие", "не закрывается, ФЛ", "без активностей, орг"],
                   srows, num_cols=[1, 2, 3, 4, 5, 6, 7, 8])
         + '</details>')
     sort_ui = (
@@ -3715,7 +3702,12 @@ def _problem_gosb(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> s
         f'по алфавиту</button></div>')
     grid = (f'{scen_tbl}{sort_ui}<div class="gcards" id="gcards-{idx}">{html}</div>'
             f'{"".join(dialogs)}')
-    return C.section(f"Детализация по {unit}", _ai(ai) + grid,
+    roll = _units_roll(a)
+    below = sum(c["plan"] > c["forecast"] for c in a.gosb_cards)
+    summary = f"{unit} с прогнозом ниже плана — {below} из {len(a.gosb_cards)}."
+    if roll["cover"] is not None:
+        summary += f' Рекомендации покрывают {roll["cover"]:.1%} GAP по сегментам.'
+    return C.section(f"Детализация по {unit}", _ai(summary) + grid,
                      eyebrow=f"Детализация по {unit} · клик открывает разбор до организаций")
 
 
@@ -3752,7 +3744,7 @@ def _gd_flow(flow: dict | None, unit_id: int, unit_label: str) -> str:
             f'<b style="color:var(--good)">{C.fmt_num(row["came"])}</b>',
             (f'<b style="color:{"var(--good)" if net > 0 else "var(--bad)"}">'
              f'{"+" if net > 0 else "−"}{C.fmt_num(abs(net))}</b>' if net else "0")])
-    seg_tbl = (C.table(["Сегмент", "было, чел", "перестали", "из них совсем",
+    seg_tbl = (C.table(["Сегмент", "было, ФЛ", "перестали", "из них совсем",
                         "в другой организации", "ниже порога", "незарплатные",
                         "начали", "чистое изменение"], srows,
                        num_cols=[1, 2, 3, 4, 5, 6, 7, 8]) if srows else "")
@@ -3761,7 +3753,7 @@ def _gd_flow(flow: dict | None, unit_id: int, unit_label: str) -> str:
     sign = "+" if net > 0 else ("−" if net < 0 else "")
     kpis = ('<div class="st-kpis">'
             + _st_tile(f'Было в {C.month_ru(f.get("m_prev", ""), "pre")}',
-                       C.fmt_num(base), "получали зарплату, чел")
+                       C.fmt_num(base), "получали зарплату, ФЛ")
             + _st_tile("Перестали получать", C.fmt_num(left),
                        f'{_st_pct(left / base)} базы · совсем {C.fmt_num(u["gone"])}',
                        tone="negative")
@@ -3789,7 +3781,7 @@ def _gd_flow(flow: dict | None, unit_id: int, unit_label: str) -> str:
     return (f'<div class="gd-block"><h4>Движение получателей за '
             f'{C.month_ru(f.get("m_cur", ""))}</h4>{kpis}</div>'
             + (f'<div class="gd-block"><h4>Куда делись ушедшие · '
-               f'{C.fmt_num(left)} чел</h4>{k_tiles}</div>' if k_tiles else "")
+               f'{C.fmt_num(left)} ФЛ</h4>{k_tiles}</div>' if k_tiles else "")
             + (f'<div class="gd-block"><h4>По сегментам</h4>{seg_tbl}</div>'
                if seg_tbl else ""))
 
@@ -3825,7 +3817,7 @@ def _rank_cell(rk: tuple | None) -> str:
 def _delta_cell(delta: float) -> str:
     """Отклонение от плана в КОЛОНКЕ таблицы: только знак, число и цвет.
 
-    Единица («чел») и смысл («к плану») вынесены в шапку колонки: в таблице на
+    Единица («ФЛ») и смысл («к плану») вынесены в шапку колонки: в таблице на
     дюжину строк подпись повторялась бы у каждого числа и мешала сравнивать
     столбец по вертикали. В тексте, где число стоит одно, работает `_delta_html`
     — там подпись нужна.
@@ -3884,11 +3876,11 @@ def _tb_portfolio_dialog(sb: analyze.Analysis, preps: list, b: bank.Bank) -> str
             ])
         return out
 
-    fc_tbl = C.table(["Территориальный банк", "ранг", "план, чел", "прогноз, чел",
-                      "отклонение от плана, чел", "выполнение"],
+    fc_tbl = C.table(["Территориальный банк", "ранг", "план, ФЛ", "прогноз, ФЛ",
+                      "отклонение от плана, ФЛ", "выполнение"],
                      money_rows("forecast"), num_cols=[1, 2, 3, 4])
-    cl_tbl = C.table(["Территориальный банк", "ранг", "план, чел", "факт, чел",
-                      "отклонение от плана, чел", "выполнение"],
+    cl_tbl = C.table(["Территориальный банк", "ранг", "план, ФЛ", "факт, ФЛ",
+                      "отклонение от плана, ФЛ", "выполнение"],
                      money_rows("closed"), num_cols=[1, 2, 3, 4])
 
     # Помесячная динамика: выполнение плана по каждому ТБ за закрытые месяцы.
@@ -4532,7 +4524,7 @@ _OFD_JS = """
   var COLS = ['Организация', 'номер организации', 'Подразделение', 'Сегмент',
               'отток', 'возврат', 'потери', 'период оттока', 'причина ухода',
               'что обещали', 'ответственный',
-              'переток, чел', 'куда ушли ФЛ (номер организации)'];
+              'переток, ФЛ', 'куда ушли ФЛ (номер организации)'];
 
   function detailRows(lvl, seg){
     var d = (window.__OFD || {})[lvl ? (lvl.dataset.ofd || lvl.id) : ''] || {};
@@ -4617,7 +4609,7 @@ def _cell_dialog() -> str:
             'людей, и выросшие клиенты на этот вопрос не отвечают. Отсекается '
             'также снижение меньше одного человека — это округление.',
             '<b>Сколько показано.</b> Десять крупнейших снижений. Сколько '
-            'организаций в ячейке просело всего и на сколько человек — в строке '
+            'организаций в ячейке просело всего и на сколько ФЛ — в строке '
             'под заголовком, чтобы часть не принимали за целое.',
             '<b>Как это связано с процентом в ячейке.</b> Никак не выводится одно '
             'из другого: процент — выполнение ПРОГНОЗА на текущий месяц, а список — '
@@ -4629,7 +4621,7 @@ def _cell_dialog() -> str:
             '<b>Метка «переток».</b> У организации, из которой люди перешли в '
             'другую организацию, рядом с названием стоит метка: снижение там '
             'объясняется переходом, а не потерей клиента. Куда именно ушли и '
-            'сколько человек — в подсказке к метке и в выгрузке.')
+            'сколько ФЛ — в подсказке к метке и в выгрузке.')
         + '<div id="cd-rows"></div></div>'
         '</div></dialog>'
     )
@@ -4678,8 +4670,8 @@ _MX_JS = """
     }
     var cells = (window.__CELLS || {})[lvl.id] || {};
     var det = [['Подразделение', 'Сегмент', 'Организация', 'номер организации',
-                'Изменение за год, чел', 'Сейчас, чел', 'Год назад, чел',
-                'Ответственный', 'переток, чел',
+                'Изменение за год, ФЛ', 'Сейчас, ФЛ', 'Год назад, ФЛ',
+                'Ответственный', 'переток, ФЛ',
                 'куда ушли ФЛ (номер организации)']];
     Object.keys(cells).forEach(function(key){
       var parts = key.split('|'), unit = names[parts[0]] || parts[0];
@@ -4742,7 +4734,7 @@ function cellOpen(td){
   if(meta && meta.available && meta.source_note) sub += ' · ' + meta.source_note;
   if(cell){
     sub += ' · за год просели ' + cellNum(cell.n) + ' орг на \\u2212'
-        + cellNum(cell.fl) + ' чел';
+        + cellNum(cell.fl) + ' ФЛ';
   }
   document.getElementById('cd-sub').textContent = sub;
 
@@ -4770,20 +4762,20 @@ function cellOpen(td){
          разговор с клиентом, и видно это должно быть прямо в строке */
       var mv = r[6] ? '<span class="mv-chip" title="Стали получать зарплату '
         + 'в других организациях: ' + cellEsc(r[7]) + '. Полный список — в '
-        + 'выгрузке.">переток ' + cellNum(r[6]) + ' чел \u2192</span>' : '';
+        + 'выгрузке.">переток ' + cellNum(r[6]) + ' ФЛ \u2192</span>' : '';
       return '<div class="gd-row"><span>' + cellEsc(r[0]) + mv + emp + '</span>'
         + '<span>\\u2212' + cellNum(Math.abs(r[1])) + '</span>'
-        + '<span class="gd-why">сейчас ' + cellNum(r[2]) + ' чел, год назад '
-        + cellNum(r[3]) + ' чел</span></div>';
+        + '<span class="gd-why">сейчас ' + cellNum(r[2]) + ' ФЛ, год назад '
+        + cellNum(r[3]) + ' ФЛ</span></div>';
     }).join('');
     if(cell.n > rows.length){
       host.innerHTML += '<div class="gd-note">Эти строки объясняют \\u2212'
-        + cellNum(cell.top) + ' чел из \\u2212' + cellNum(cell.fl)
-        + ' чел снижения ячейки.</div>';
+        + cellNum(cell.top) + ' ФЛ из \\u2212' + cellNum(cell.fl)
+        + ' ФЛ снижения ячейки.</div>';
     }
     window.__cdRows = [['Организация', 'номер организации', 'Ответственный',
-      'Изменение за год, чел', 'Сейчас, чел', 'Год назад, чел',
-      'переток, чел', 'куда ушли ФЛ (номер организации)']].concat(
+      'Изменение за год, ФЛ', 'Сейчас, ФЛ', 'Год назад, ФЛ',
+      'переток, ФЛ', 'куда ушли ФЛ (номер организации)']].concat(
       rows.map(function(r){
         return [r[0], r[5] || '', r[4] || '', r[1], r[2], r[3],
                 r[6] || '', r[7] || ''];
@@ -4864,7 +4856,7 @@ document.querySelectorAll('dialog.gd').forEach(function(d){
    подключить нельзя. */
 /* ПОДГОНКА ПОД ЛИСТ.
    Блок, который не влезает на страницу, браузер разрывает — и таблица уезжает
-   на два листа, а шапка остаётся на первом. Запретами на разрыв это не
+   на два листа, а шапка остаётся на первом. Запретами на GAP это не
    лечится: запрет говорит «не рви», но не говорит «помести».
 
    Поэтому перед печатью мы меряем каждый блок В РАЗМЕРАХ ЛИСТА и, если он не
@@ -4906,7 +4898,7 @@ function pdfKeep(root){
   });
   /* Заголовок таблицы переезжает ВНУТРЬ неё, в <caption>. Так он физически
      не может оторваться от первых строк: заголовок на одном листе, а таблица
-     на следующем — самый частый и самый раздражающий разрыв. Склейкой это не
+     на следующем — самый частый и самый раздражающий GAP. Склейкой это не
      лечится, потому что между заголовком и таблицей обычно стоит пояснение. */
   Array.prototype.forEach.call(root.querySelectorAll('table'), function(tb){
     if(tb.querySelector('caption')) return;
@@ -4948,8 +4940,8 @@ function pdfKeep(root){
 
      1) то, что шире полосы набора, ужимает по ШИРИНЕ (ширина от разбивки на
         листы не зависит);
-     2) блоку выше половины листа РАЗРЕШАЕТ разрыв: двум таким на одном листе
-        всё равно не встать, а запрет разрыва только гонит блок на новый лист и
+     2) блоку выше половины листа РАЗРЕШАЕТ GAP: двум таким на одном листе
+        всё равно не встать, а запрет GAP только гонит блок на новый лист и
         оставляет предыдущий полупустым.
 
    Всё остальное делает сам браузер по правилам печати в ux-fix.css: блок
@@ -4958,8 +4950,8 @@ function pdfKeep(root){
    Это не так плотно, как идеально подогнанная раскладка, зато верно всегда. */
 var PDF_ATOM = '.card, .gd-block, .print-keep, table, details, .kpi';
 
-/* «Один блок — один лист»: снимаем разрыв там, где он даёт пустой лист.
-   Правило в CSS ставит разрыв перед каждым блоком; здесь убираются два случая,
+/* «Один блок — один лист»: снимаем GAP там, где он даёт пустой лист.
+   Правило в CSS ставит GAP перед каждым блоком; здесь убираются два случая,
    которые в разметке не выразить. Первый блок раздела — иначе на листе
    остаётся один заголовок, а блок уезжает на следующий. Вложенный блок — иначе
    карточка разрывается на собственной начинке. */
@@ -5007,7 +4999,7 @@ function pdfFit(root){
     }
     /* Решение принимается по ВЫЧИСЛЕННОМУ стилю: печатные правила живут не в
        @media print, а рядом с раскладкой, поэтому здесь видно ровно то, что
-       увидит принтер. Блоку выше половины листа запрет разрыва только вредит:
+       увидит принтер. Блоку выше половины листа запрет GAP только вредит:
        пары ему всё равно не найдётся, а предыдущий лист останется пустым. */
     if(r.height > half &&
        getComputedStyle(el).breakInside !== 'auto'){
@@ -5463,7 +5455,7 @@ def _goals_line(a: analyze.Analysis) -> str:
             continue
         parts.append(f'<b>{label}</b> — {C.fmt_num(len(sel))} '
                      f'{_plural(len(sel), "организация", "организации", "организаций")}, '
-                     f'+{C.fmt_num(sel["impact_fl"].sum())} чел')
+                     f'+{C.fmt_num(sel["impact_fl"].sum())} ФЛ')
     if not parts:
         return ""
     return ('<p class="g-act" style="margin:0 0 10px">Цель отбора выбирается в '
@@ -5492,7 +5484,7 @@ def _no_orgs_note(a: analyze.Analysis, n_all: int = 0,
     if n_all and min_fl > 0:
         return (f'<div class="gd-note" style="margin:8px 0">'
                 f'В таблице нет строк, хотя кандидатов {C.fmt_num(n_all)}: все '
-                f'они мельче порога показа — {C.fmt_num(min_fl)} чел эффекта. '
+                f'они мельче порога показа — {C.fmt_num(min_fl)} ФЛ эффекта. '
                 f'Отбор, числа в карточках и покрытие считаются по полному '
                 f'набору и порогом не затронуты; чтобы увидеть строки, '
                 f'пересоберите отчёт с меньшим значением explorer_min_fl.</div>')
@@ -5539,10 +5531,7 @@ def _potential_sb(a: analyze.Analysis, ai: str | None = None) -> str:
     if not cards:
         # раздел остаётся на месте и называет причину — см. _no_orgs_note
         return C.section("Потенциал организаций", _no_orgs_note(a),
-                         eyebrow="Чем закрывать отклонение",
-                         desc="Сколько организаций отобрано под план в каждом "
-                              "банке, что они дают и какую часть отклонения "
-                              "закрывают.")
+                         eyebrow="Чем закрывать отклонение")
     # тот же порядок, что у карточек: худшее выполнение плана сверху
     cards = sorted(cards, key=lambda c: (float(c["exec"] or 0),
                                          -(c["plan"] - c["forecast"])))
@@ -5558,7 +5547,9 @@ def _potential_sb(a: analyze.Analysis, ai: str | None = None) -> str:
         tot["fot"] += float(c["fot_need"])
         tot["nw"] += int(c.get("not_worked") or 0)
         rows.append([
-            C.esc(c["gosb_name"]),
+            (f'<button type="button" class="pd-link" data-pd-section="sec-{c["lvl"]}-orgs" '
+             f'onclick="lvlGo({c["lvl"]})">{C.esc(c["gosb_name"])}</button>'
+             if c.get("lvl") is not None else C.esc(c["gosb_name"])),
             C.badge(_pct(c["exec"]), C.status_of(c["exec"])),
             _gap_cell(gap),
             C.fmt_num(c["n_need"]),
@@ -5576,32 +5567,17 @@ def _potential_sb(a: analyze.Analysis, ai: str | None = None) -> str:
         f'<b>{cov_tot:.0f}%</b>' if cov_tot is not None else "—",
         f'<b>{C.fmt_num(tot["fot"])}</b>', f'<b>{C.fmt_num(tot["nw"])}</b>',
     ])
-    tbl = C.table(["Территориальный банк", "прогноз", "отклонение, чел",
-                   "организаций под план", "эффект, чел", "покрытие отклонения",
+    tbl = C.table(["Территориальный банк", "прогноз", "отклонение, ФЛ",
+                   "организаций под план", "эффект, ФЛ", "покрытие отклонения",
                    "ФОТ, млн ₽", "без активностей за 3 мес"],
                   rows, num_cols=[2, 3, 4, 5, 6, 7])
     head = (
         f'<h3>Чем закрывается план по сети — {C.fmt_num(tot["n"])} '
         f'{_plural(tot["n"], "организация", "организации", "организаций")} '
-        f'на +{C.fmt_num(tot["fl"])} чел</h3>'
-        '<p class="sub" style="font-size:14px;margin:-4px 0 10px">'
-        'Свод по территориальным банкам: отбор делает сам банк, здесь — объём '
-        'уже принятых решений. Имена организаций и закреплённые сотрудники — в '
-        'отчёте каждого банка, в разделе «Потенциал организаций».</p>'
-        + _gd_help(
-            '<b>Покрытие отклонения.</b> Доля отклонения тех сегментов, где план '
-            'не выполняется, которую закрывают отобранные организации. Меньше '
-            '100% означает, что своих кандидатов под отклонение не хватает и '
-            'нужны новые — воронку надо пополнять.',
-            '<b>Без активностей за 3 мес.</b> Сколько из отобранных организаций '
-            'не имеют ни одной активности за три закрытых месяца: это вопрос '
-            'исполнения, а не потенциала.',
-            title="Как читать свод")
+        f'на +{C.fmt_num(tot["fl"])} ФЛ</h3>'
+        '<p>Чтобы посмотреть потенциал по организациям, нажмите на название ТБ. Откроется раздел «Потенциал организаций».</p>'
     )
-    return C.section("Потенциал организаций", _ai(ai) + C.card(head + tbl),
-                     eyebrow="Чем закрывать отклонение",
-                     desc="Сколько организаций отобрано под план в каждом банке, "
-                          "что они дают и какую часть отклонения закрывают.")
+    return C.section("Потенциал организаций", C.card(head + tbl), eyebrow="Чем закрывать GAP")
 
 
 def _orgs(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> str:
@@ -5617,7 +5593,7 @@ def _orgs(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> str:
     `explorer_min_fl` отсекает строки мельче него — ВСЕ, включая нужные под план.
 
     Порог живёт ТОЛЬКО здесь, в представлении: ни отбор, ни sim, ни карточки ГОСБ от
-    него не зависят, и это принципиально. Разрыв сегмента считается по прогнозу, а не
+    него не зависят, и это принципиально. GAP сегмента считается по прогнозу, а не
     по составу кандидатов; убери мелкие организации из отбора — сегменту искусственно
     «не хватит» своих, и включится добор из другого сегмента там, где своих хватало.
 
@@ -5656,11 +5632,11 @@ def _orgs(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> str:
     seg_opts = [s for s in SEG_ORDER if s in {row["seg"] for row in rows}]
     cut = min_fl > 0 and len(rows) < n_all
     if cut:
-        progress.done(f"{a.tb_short}: порог списка {min_fl:.0f} чел — в файл не попали "
+        progress.done(f"{a.tb_short}: порог списка {min_fl:.0f} ФЛ — в файл не попали "
                       f"{n_all - len(rows)} кандидатов из {n_all}, из них нужных под "
                       f"план {n_hidden_plan}. На отбор, n_need и покрытие порог не "
                       f"влияет — он только про видимость строк")
-    all_label = (f"Все с эффектом от {C.fmt_num(min_fl)} чел" if cut
+    all_label = (f"Все с эффектом от {C.fmt_num(min_fl)} ФЛ" if cut
                  else "Все организации")
     # свой id на каждый уровень: в одном документе живут списки всех ТБ, и общий
     # префикс заставил бы скрипт одного уровня править таблицу другого
@@ -5688,7 +5664,7 @@ def _orgs(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> str:
         f'эффекта, пока отклонение сегмента не закрыто. Переключатель «Цель» '
         f'вверху меняет задачу отбора: выполнить план или перевыполнить его.',
         (f'<b>Почему строк меньше, чем кандидатов.</b> Организации с эффектом '
-         f'мельче {C.fmt_num(min_fl)} чел в файл не попадают — их тысячи, и отчёт '
+         f'мельче {C.fmt_num(min_fl)} ФЛ в файл не попадают — их тысячи, и отчёт '
          f'стал бы неподъёмным. На сам отбор порог не влияет: заголовок '
          f'«{sim["k"]} '
          + _plural(sim["k"], "организация закрывает", "организации закрывают",
@@ -5703,12 +5679,13 @@ def _orgs(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> str:
         '<b>Фильтры.</b> Рычаг, ГОСБ и сегмент выбираются в шапке таблицы, поиск '
         'идёт по названию, номеру организации, сотруднику и причине.',
         title="Как собран список")
-    head = (f'<h3>С кем работать — {sim["k"]} '
-            f'{_plural(sim["k"], "организация", "организации", "организаций")} '
-            f'закрывают план</h3>'
-            f'<p class="sub" style="font-size:14px;margin:-4px 0 10px">'
-            f'Организации, за счёт которых закрывается отклонение от плана. '
-            f'{cand}.</p>' + _goals_line(a) + help_html)
+    roll = _units_roll(a)
+    head = (f'<h3>Организации из рекомендаций · {sim["k"]}</h3>'
+            f'<p class="sub">{cand}.</p>' + _goals_line(a) + help_html)
+    ai = (f'Для закрытия отставания от плана нужно отработать рекомендации '
+          f'по {roll["k"]} орг. Ожидаемый эффект +{C.fmt_num(roll["fl_need"])} ФЛ. '
+          f'Остаток GAP по сегментам — {C.fmt_num(roll["rest"])} ФЛ.'
+          if roll["k"] else "")
     # Пустая таблица без объяснения читается как поломка — причину называем
     # той же строкой, что и на уровне банка (см. _no_orgs_note)
     note = _no_orgs_note(a, n_all, min_fl) if not rows else ""
@@ -5731,9 +5708,9 @@ def _flow_cover(a: analyze.Analysis, base: float) -> str:
     if not base or not pf_base:
         return ""
     cov = base / pf_base
-    txt = (f'Охват раздела: <b>{C.fmt_num(base)}</b> пар «человек и '
+    txt = (f'Охват раздела: <b>{C.fmt_num(base)}</b> пар «ФЛ и '
            f'организация» — это {cov * 100:.0f}% портфеля уровня '
-           f'({C.fmt_num(pf_base)} чел за закрытый месяц). Движение считается '
+           f'({C.fmt_num(pf_base)} ФЛ за закрытый месяц). Движение считается '
            f'по ведомостям за два последних закрытых месяца, портфель — по '
            f'витрине метрик.')
     if cov < 0.9:
@@ -5748,7 +5725,7 @@ def _flow_section(a: analyze.Analysis, idx: int = 0) -> str:
     """Куда делись получатели за последний закрытый месяц.
 
     Отчёт до этого говорил «портфель уменьшился на N» и на этом останавливался.
-    Между тем «стало меньше» — это четыре разных события: человек ушёл совсем,
+    Между тем «стало меньше» — это четыре разных события: ФЛ ушёл совсем,
     ушёл в другую организацию, получил меньше порога или остался клиентом, но уже
     не зарплатным. Разговор по каждому свой, и валить их в одно число нельзя.
 
@@ -5764,7 +5741,7 @@ def _flow_section(a: analyze.Analysis, idx: int = 0) -> str:
     tone = "positive" if net > 0 else ("negative" if net < 0 else "")
     kpis = ('<div class="st-kpis">'
             + _st_tile(f'Было в {C.month_ru(f["m_prev"], "pre")}', C.fmt_num(base),
-                       "получали зарплату, чел")
+                       "получали зарплату, ФЛ")
             + _st_tile("Перестали получать", C.fmt_num(left),
                        f'{_st_pct(left / base)} базы', tone="negative")
             + _st_tile("Начали получать", C.fmt_num(came),
@@ -5778,32 +5755,32 @@ def _flow_section(a: analyze.Analysis, idx: int = 0) -> str:
         + kpis
         + _flow_cover(a, base)
         + _gd_help(
-            '<b>Получатель — это пара «человек и организация», а не человек.</b> '
+            '<b>Получатель — это пара «ФЛ и организация», а не ФЛ.</b> '
             'Совместитель числится в двух организациях сразу, и его переход между '
             'ними виден как уход в одной и приход в другой: иначе портфель '
             'подразделения не сойдётся.',
             '<b>Порог.</b> Получателем считается тот, кому за месяц пришло больше '
             f'{C.fmt_num(queries.SALARY_AMT_MIN)} ₽ зарплатными зачислениями. '
-            'Сумма ниже — человек не потерян, но в портфель месяца он не входит.',
+            'Сумма ниже — ФЛ не потерян, но в портфель месяца он не входит.',
             '<b>Зарплатные и незарплатные зачисления.</b> Зарплатой считается '
             'закрытый список видов зачислений. Пенсия, пособие, стипендия, '
             'субсидия зарплатой не считаются: деньги на счёт идут, но получателем '
-            'зарплаты человек быть перестал.',
+            'зарплаты ФЛ быть перестал.',
             '<b>«Ушли в другую организацию» и «пришли из другой» не обязаны '
-            'совпадать.</b> Первое считается по организации, ОТКУДА человек '
+            'совпадать.</b> Первое считается по организации, ОТКУДА ФЛ '
             'ушёл, второе — по той, КУДА пришёл, и это разные события. Расходятся '
             'они по трём причинам: у человека было две работы и он потерял одну '
-            '(уход есть, прихода нет); человек добавил вторую работу, не бросив '
+            '(уход есть, прихода нет); ФЛ добавил вторую работу, не бросив '
             'первую (приход есть, ухода нет); организация по другую сторону '
             'перехода относится к подразделению вне разбора. Разница между этими '
             'числами и есть то, что переток сделал с портфелем уровня — она '
             'названа в выводе под разделом.',
-            '<b>Направления перетока есть не у всех.</b> Если человек потерял '
+            '<b>Направления перетока есть не у всех.</b> Если ФЛ потерял '
             'одну из двух работ, новой организации у него нет — такой уход в '
             'таблице направлений не появится, хотя в категории «получают '
             'зарплату в другой организации» он есть.',
             '<b>Переток между сегментами.</b> Сегмент берётся по организации — '
-            'из того же справочника, что и везде в отчёте. Если человек ушёл в '
+            'из того же справочника, что и везде в отчёте. Если ФЛ ушёл в '
             'организацию другого сегмента, по сегменту, откуда он ушёл, это '
             'выглядит снижением, хотя банк клиента не потерял. Одно направление '
             'на человека: когда зарплата пришла от двух новых работодателей, '
@@ -5826,7 +5803,7 @@ def _flow_section(a: analyze.Analysis, idx: int = 0) -> str:
                         if with_base and base else ""),
                      focus=(i == top))
             for i, (t, n, v) in enumerate(items))
-        return _st_panel(f'{title} · {C.fmt_num(total)} чел',
+        return _st_panel(f'{title} · {C.fmt_num(total)} ФЛ',
                          f'<div class="st-tiles">{tiles}</div>')
 
     left_tbl = kinds_panel("Перестали получать зарплату", f["left_kinds"], left,
@@ -5862,9 +5839,9 @@ def _flow_section(a: analyze.Analysis, idx: int = 0) -> str:
         seg_tbl = _st_panel(
             'Переток между сегментами',
             f'<p class="g-act" style="margin:0 0 12px">'
-            + (f'Все <b>{C.fmt_num(cross)}</b> человек, перешедших в другую '
+            + (f'Все <b>{C.fmt_num(cross)}</b> ФЛ, перешедших в другую '
                f'организацию, ушли в организацию ДРУГОГО сегмента. ' if not same
-               else f'Из {C.fmt_num(cross + same)} человек, перешедших в другую '
+               else f'Из {C.fmt_num(cross + same)} ФЛ, перешедших в другую '
                     f'организацию, <b>{C.fmt_num(cross)}</b> ушли в организацию '
                     f'ДРУГОГО сегмента, {C.fmt_num(same)} — внутри своего. ')
             + f'Это и создаёт картину «сегмент просел»: по сегменту, откуда '
@@ -5882,7 +5859,7 @@ def _flow_section(a: analyze.Analysis, idx: int = 0) -> str:
          # «портфель −0,5%» читалось как изменение портфеля уровня, хотя считано
          # оно по базе раздела — ведомостям за два месяца
          "sub": f'по ведомостям {_pct_signed(net / base * 100) if base else "—"} · '
-                f'{"+" if net > 0 else "−"}{C.fmt_num(abs(net))} чел',
+                f'{"+" if net > 0 else "−"}{C.fmt_num(abs(net))} ФЛ',
          "html": _flow_impact(f)},
         {"title": "Кто перестал и кто начал",
          "sub": f'перестали {C.fmt_num(left)} · из них совсем '
@@ -5906,7 +5883,7 @@ def _flow_section(a: analyze.Analysis, idx: int = 0) -> str:
                     + _plural(len(hist), "месяц", "месяца", "месяцев")
                     + ' · переток за последний '
                     + ('без изменений' if abs(bal) < 0.5 else
-                       ("+" if bal > 0 else "−") + C.fmt_num(abs(bal)) + ' чел')),
+                       ("+" if bal > 0 else "−") + C.fmt_num(abs(bal)) + ' ФЛ')),
             "html": _st_panel("Переток по месяцам", _flow_history_block(hist, f))})
     groups.append({
         "title": f"По каждому {unit}",
@@ -5922,7 +5899,7 @@ def _flow_section(a: analyze.Analysis, idx: int = 0) -> str:
         _flow_verdict_body(f) + C.card(head + _outflow_tabs(groups)),
         eyebrow="Движение получателей",
         desc="Портфель уменьшился — но ушли ли люди. Здесь видно, сколько "
-             "человек перестали получать зарплату совсем, сколько получают её "
+             "ФЛ перестали получать зарплату совсем, сколько получают её "
              "уже от другой организации, сколько не дотянули до порога и у "
              "скольких остались только незарплатные выплаты. Отдельно — переток "
              "между сегментами: он выглядит как снижение, хотя клиент остался.")
@@ -5974,7 +5951,7 @@ _FLOW_JS = """
     if(note){
       note.textContent = sel.value === 'all'
         ? 'показаны все сегменты'
-        : 'только сегмент ' + sel.value + ': ' + num(total) + ' чел в портфеле';
+        : 'только сегмент ' + sel.value + ': ' + num(total) + ' ФЛ в портфеле';
     }
   };
 })();
@@ -5999,14 +5976,14 @@ def _flow_history_block(hist: list, f: dict) -> str:
             (f'<b style="color:{"var(--good)" if h["net"] > 0 else "var(--bad)"}">'
              f'{"+" if h["net"] > 0 else "−"}{C.fmt_num(abs(h["net"]))}</b>'
              if h["net"] else "0")])
-    tbl = C.table(["Месяц", "было, чел", "перестали", "из них совсем",
+    tbl = C.table(["Месяц", "было, ФЛ", "перестали", "из них совсем",
                    "в другой организации", "начали", "переток к портфелю",
                    "итого изменение"], rows, num_cols=[1, 2, 3, 4, 5, 6, 7])
     return (_flow_history_read(hist) + _flow_bars(hist) + tbl
             + '<p class="g-act" style="margin:10px 0 0">Переток к портфелю — '
               'пришли из других организаций минус ушли в другие. Это та часть '
               'изменения, где клиент остался в банке и сменил только '
-              'работодателя; «из них совсем» — та, где человек перестал '
+              'работодателя; «из них совсем» — та, где ФЛ перестал '
               'получать зарплату вообще.</p>')
 
 
@@ -6025,14 +6002,14 @@ def _flow_bars(hist: list) -> str:
         bars.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bw * 0.56:.1f}" '
                     f'height="{max(bh, 1):.1f}" rx="3" fill="var(--bad)" '
                     f'opacity="0.8"><title>{C.esc(x["month"])}: потеряли совсем '
-                    f'{C.fmt_num(x["gone"])} чел</title></rect>')
+                    f'{C.fmt_num(x["gone"])} ФЛ</title></rect>')
         labels.append(f'<text x="{pad + i * bw + bw / 2:.1f}" y="{h - 7}" '
                       f'font-size="10.5" text-anchor="middle" '
                       f'fill="var(--text-2)">{C.esc(x["month"])}</text>')
         labels.append(f'<text x="{pad + i * bw + bw / 2:.1f}" y="{by - 5:.1f}" '
                       f'font-size="10.5" text-anchor="middle" '
                       f'fill="var(--text)">{C.fmt_num(x["gone"])}</text>')
-    return (f'<div class="ch-cap">Потеряли совсем, человек в месяц</div>'
+    return (f'<div class="ch-cap">Потеряли совсем, ФЛ в месяц</div>'
             f'<div class="chart"><svg viewBox="0 0 {w} {h}" '
             f'preserveAspectRatio="xMidYMid meet" role="img" '
             f'aria-label="Потери по месяцам">{"".join(bars)}{"".join(labels)}'
@@ -6060,13 +6037,13 @@ def _flow_history_read(hist: list) -> str:
         word = "больше" if d > 0 else "меньше"
         lines.append(
             f'В {C.month_ru(last["month"], "pre")} потеряли совсем '
-            f'<b>{C.fmt_num(last["gone"])}</b> человек — на '
+            f'<b>{C.fmt_num(last["gone"])}</b> ФЛ — на '
             f'<b style="color:{"var(--bad)" if d > 0 else "var(--good)"}">'
             f'{C.fmt_num(abs(d))}</b> {word}, чем в '
             f'{C.month_ru(prev["month"], "pre")}.')
     else:
         lines.append(f'Потери совсем держатся на уровне '
-                     f'{C.fmt_num(last["gone"])} человек в месяц.')
+                     f'{C.fmt_num(last["gone"])} ФЛ в месяц.')
     if avg and peak["gone"] > avg * 1.5:
         lines.append(
             f'Из ряда выбивается {C.month_ru(peak["month"])}: '
@@ -6081,7 +6058,7 @@ def _flow_history_read(hist: list) -> str:
             f'{_plural(len(bal), "месяц", "месяца", "месяцев")} работает против '
             f'уровня: люди уходят в другие организации чаще, чем приходят '
             f'оттуда. За последний месяц — <b style="color:var(--bad)">'
-            f'{C.fmt_num(abs(bal[-1]))}</b> человек.')
+            f'{C.fmt_num(abs(bal[-1]))}</b> ФЛ.')
     elif not neg:
         lines.append(f'Переток всё это время работает на уровень: приходят из '
                      f'других организаций чаще, чем уходят.')
@@ -6140,7 +6117,7 @@ def _flow_unit_table(rows: list, unit: str) -> str:
             (f'<b style="color:{"var(--good)" if net > 0 else "var(--bad)"}">'
              f'{"+" if net > 0 else "−"}{C.fmt_num(abs(net))}</b>' if net else "0")])
     return C.table(
-        [unit, "было, чел", "перестали", "из них совсем", "в другой организации",
+        [unit, "было, ФЛ", "перестали", "из них совсем", "в другой организации",
          "ниже порога", "незарплатные", "начали", "чистое изменение"],
         out, num_cols=[1, 2, 3, 4, 5, 6, 7, 8])
 
@@ -6148,7 +6125,7 @@ def _flow_unit_table(rows: list, unit: str) -> str:
 def _flow_seg_filter(f: dict, idx: int) -> str:
     """Выбор сегмента над таблицей подразделений.
 
-    Сегмент берётся по организации, от которой человек получал зарплату. Один
+    Сегмент берётся по организации, от которой ФЛ получал зарплату. Один
     и тот же ГОСБ в разных сегментах ведёт себя по-разному, и общая строка это
     прячет: в РГС могло уйти вдвое больше, чем в ММБ, а в сумме не видно.
     """
@@ -6210,7 +6187,7 @@ def _flow_impact(f: dict) -> str:
          f'ушли в другие организации {C.fmt_num(moved)}, пришли из других '
          f'{C.fmt_num(from_other)}'),
         ("Не дотянули до порога", -below,
-         "отпуск, больничный, неполный месяц — человек остался"),
+         "отпуск, больничный, неполный месяц — ФЛ остался"),
         ("Только незарплатные выплаты", -other,
          "клиент остался, но зарплаты среди зачислений больше нет"),
         ("Новые получатели", new, "в прошлом месяце зарплату у нас не получали"),
@@ -6227,7 +6204,7 @@ def _flow_impact(f: dict) -> str:
     sign = "+" if net > 0 else ("−" if net < 0 else "")
     tiles.append(_st_tile(
         "Итого изменение по ведомостям", f'{sign}{C.fmt_num(abs(net))}',
-        f'было {C.fmt_num(base)} пар «человек и организация», '
+        f'было {C.fmt_num(base)} пар «ФЛ и организация», '
         f'стало {C.fmt_num(base + net)}',
         f'{_pct_signed(net / base * 100)} к базе раздела',
         tone="positive" if net > 0 else ("negative" if net < 0 else ""), focus=True))
@@ -6256,7 +6233,7 @@ def _flow_second_jobs_body(f: dict) -> str:
                         "прежняя работа закончилась, началась новая",
                         f'в «ушли» {C.fmt_num(sw)} · в «пришли» {C.fmt_num(sw_in)}')
              + _st_tile("Потеряли одну из двух работ", C.fmt_num(lost),
-                        "вторая осталась, человек и дальше получает у нас зарплату",
+                        "вторая осталась, ФЛ и дальше получает у нас зарплату",
                         "только в строке «ушли»")
              + _st_tile("Добавили вторую работу", C.fmt_num(add),
                         "первую не бросили, получают теперь в двух организациях",
@@ -6276,7 +6253,7 @@ def _flow_second_jobs_body(f: dict) -> str:
                      f'{_plural(abs(sw - sw_in), "переход", "перехода", "переходов")}, '
                      f'где вторая сторона — подразделение вне разбора')
     why = (f' Отсюда и расхождение между ними в {C.fmt_num(abs(diff))} '
-           f'{_plural(abs(diff), "человека", "человека", "человек")}: '
+           f'{_plural(abs(diff), "человека", "человека", "ФЛ")}: '
            + ", ".join(parts) + '.') if diff and parts else ""
     lead = (f'<p class="g-act" style="margin:0 0 12px">Человек может получать '
             f'зарплату сразу в двух организациях. Тогда потеря одной работы — не '
@@ -6290,7 +6267,7 @@ def _flow_verdict_body(f: dict) -> str:
     """Вывод раздела: что переток сделал с портфелем.
 
     Считается по числам раздела, а не моделью. Вывод здесь арифметический —
-    сколько человек уровень отдал и сколько получил, — и отдавать такое LLM
+    сколько ФЛ уровень отдал и сколько получил, — и отдавать такое LLM
     незачем: она добавит слова, но не точность.
 
     Главная мысль, ради которой раздел и появился: переток не уменьшает портфель
@@ -6305,7 +6282,7 @@ def _flow_verdict_body(f: dict) -> str:
     lines = []
     if moved or came_other:
         lines.append(
-            'Переток не уменьшает портфель банка: человек остаётся клиентом, '
+            'Переток не уменьшает портфель банка: ФЛ остаётся клиентом, '
             'меняется только организация, которая платит ему зарплату. Но для '
             'подразделения и сегмента это настоящий минус — и именно его легко '
             'принять за потерю клиентов.')
@@ -6313,28 +6290,28 @@ def _flow_verdict_body(f: dict) -> str:
         lines.append(
             f'За месяц организацию никто не сменил: перестали получать зарплату '
             f'<b>{C.fmt_num(left)}</b> '
-            f'{_plural(left, "человек", "человека", "человек")}, начали — '
+            f'{_plural(left, "ФЛ", "человека", "ФЛ")}, начали — '
             f'<b>{C.fmt_num(came)}</b>.')
     elif bal > 0:
         lines.append(
             f'За месяц организацию сменили <b>{C.fmt_num(moved)}</b> '
-            f'{_plural(moved, "человек", "человека", "человек")}, а пришли из '
+            f'{_plural(moved, "ФЛ", "человека", "ФЛ")}, а пришли из '
             f'других организаций <b>{C.fmt_num(came_other)}</b> — переток '
             f'<b style="color:var(--good)">добавил уровню {C.fmt_num(bal)}</b> '
-            f'{_plural(bal, "человека", "человека", "человек")}.')
+            f'{_plural(bal, "человека", "человека", "ФЛ")}.')
     elif bal < 0:
         lines.append(
             f'За месяц организацию сменили <b>{C.fmt_num(moved)}</b> '
-            f'{_plural(moved, "человек", "человека", "человек")}, а пришли из '
+            f'{_plural(moved, "ФЛ", "человека", "ФЛ")}, а пришли из '
             f'других организаций только <b>{C.fmt_num(came_other)}</b> — переток '
             f'<b style="color:var(--bad)">забрал у уровня {C.fmt_num(abs(bal))}</b> '
-            f'{_plural(abs(bal), "человека", "человека", "человек")}. Эти люди '
+            f'{_plural(abs(bal), "человека", "человека", "ФЛ")}. Эти люди '
             f'остались клиентами банка, но зарплату им платит организация за '
             f'пределами уровня.')
     else:
         lines.append(
             f'За месяц организацию сменили <b>{C.fmt_num(moved)}</b> '
-            f'{_plural(moved, "человек", "человека", "человек")}, и столько же '
+            f'{_plural(moved, "ФЛ", "человека", "ФЛ")}, и столько же '
             f'пришло из других организаций — на портфель уровня '
             f'переток не повлиял, но внутри он перераспределил людей между '
             f'подразделениями и сегментами.')
@@ -6346,7 +6323,7 @@ def _flow_verdict_body(f: dict) -> str:
         lines.append(
             f'Больше всех отдал сегмент <b>{C.esc(name)}</b>: '
             f'<b>{C.fmt_num(out_n)}</b> '
-            f'{_plural(out_n, "человек", "человека", "человек")} ушли в '
+            f'{_plural(out_n, "ФЛ", "человека", "ФЛ")} ушли в '
             f'организации других '
             f'сегментов{where}. По этому сегменту видно снижение на ту же '
             f'величину — хотя банк этих клиентов не терял.')
@@ -6356,7 +6333,7 @@ def _flow_verdict_body(f: dict) -> str:
             f'И главное для разговора о потерях: из <b>{C.fmt_num(left)}</b> '
             f'переставших получать зарплату реальные потери — '
             f'<b style="color:var(--bad)">{C.fmt_num(gone)}</b> '
-            f'{_plural(gone, "человек", "человека", "человек")} '
+            f'{_plural(gone, "ФЛ", "человека", "ФЛ")} '
             f'({gone / left * 100:.0f}%). Остальные {C.fmt_num(rest)} остались '
             f'клиентами банка или не дотянули до порога: это другой разговор и '
             f'другая работа.')
@@ -6433,8 +6410,8 @@ def _outflow_sum(d: dict, who: str) -> str:
     """Одна строка итога: сколько организаций и потерь в выбранном срезе."""
     analytics = d.get("analytics") or {}
     if analytics.get("available"):
-        return (f'<span>{C.esc(who)}: B2B <b>{C.fmt_num(analytics["b2b"])}</b> чел · '
-                f'B2C <b>{C.fmt_num(analytics["b2c"])}</b> чел · год к году '
+        return (f'<span>{C.esc(who)}: B2B <b>{C.fmt_num(analytics["b2b"])}</b> ФЛ · '
+                f'B2C <b>{C.fmt_num(analytics["b2c"])}</b> ФЛ · год к году '
                 + outflow_view.delta(analytics["change"]) + '</span>')
     n = int(d.get("n_all") or 0)
     if not n:
@@ -6442,7 +6419,7 @@ def _outflow_sum(d: dict, who: str) -> str:
     return (
         f'<span>{C.esc(who)}: <b>{C.fmt_num(n)}</b> '
         + _plural(n, "организация", "организации", "организаций")
-        + f' · безвозвратные потери <b class="bad">{C.fmt_num(d.get("tot_kept") or 0)}</b> чел'
+        + f' · невозвращённый отток <b class="bad">{C.fmt_num(d.get("tot_kept") or 0)}</b> ФЛ'
         + (f' · обещали вернуть и не вернули {C.fmt_num(d.get("n_promised") or 0)}'
            if d.get("n_promised") else "")
         + (f' · отработаны без результата {C.fmt_num(d.get("n_worked") or 0)}'
@@ -6489,11 +6466,11 @@ def _outflow_detail_data(a: analyze.Analysis, idx: int, key: str = "") -> str:
 
 
 def _move_text(mv: dict | None) -> str:
-    """Куда ушли люди — одной строкой для выгрузки: ИНН и сколько человек."""
+    """Куда ушли люди — одной строкой для выгрузки: ИНН и сколько ФЛ."""
     if not mv or not mv.get("to"):
         return ""
     out = "; ".join(f'{x["inn"]}' + (f' ({x["name"]})' if x["name"] else "")
-                    + f' — {x["fl"]:.0f} чел' for x in mv["to"])
+                    + f' — {x["fl"]:.0f} ФЛ' for x in mv["to"])
     if mv.get("n_to", 0) > len(mv["to"]):
         out += f'; и ещё {mv["n_to"] - len(mv["to"])}'
     return out
@@ -6507,7 +6484,7 @@ def _promise_text(r: dict, cur_label: str) -> str:
     qty, month = p.get("qty"), p.get("month")
     parts = []
     if qty:
-        parts.append(f"обещали вернуть {qty:.0f} чел")
+        parts.append(f"обещали вернуть {qty:.0f} ФЛ")
     else:
         parts.append("обещали вернуть")
     if month:
@@ -6526,7 +6503,7 @@ def _move_chip(mv: dict | None, month: str = "") -> str:
     if not mv or not mv.get("to"):
         return ""
     where = "; ".join(
-        f'{x["name"] or "Орг."} ({x["inn"]}) — {x["fl"]:.0f} чел'
+        f'{x["name"] or "Орг."} ({x["inn"]}) — {x["fl"]:.0f} ФЛ'
         for x in mv["to"])
     more = (f'; и ещё {mv["n_to"] - len(mv["to"])} '
             if mv.get("n_to", 0) > len(mv["to"]) else "")
@@ -6534,7 +6511,7 @@ def _move_chip(mv: dict | None, month: str = "") -> str:
     tip = (f'Люди этой организации стали получать зарплату в других '
            f'организациях{when}: {where}{more}. Полный список — в выгрузке.')
     return (f'<span class="mv-chip"{_HID.title(tip)}>переток '
-            f'{C.fmt_num(mv["fl"])} чел →</span>')
+            f'{C.fmt_num(mv["fl"])} ФЛ →</span>')
 
 
 def _outflow_funnel(o: dict) -> str:
@@ -6552,13 +6529,13 @@ def _outflow_funnel(o: dict) -> str:
     no_reason = max(0.0, tot - float(o.get("reason_known_kept") or 0))
     items = [
         (f'{C.fmt_num(o.get("n_promised") or 0)} орг',
-         f'{C.fmt_num(o.get("kept_promised") or 0)} чел',
+         f'{C.fmt_num(o.get("kept_promised") or 0)} ФЛ',
          "обещали вернуть получателей — возврата нет", "bad"),
         (f'{C.fmt_num(o.get("n_worked") or 0)} орг',
-         f'{C.fmt_num(o.get("kept_worked") or 0)} чел',
+         f'{C.fmt_num(o.get("kept_worked") or 0)} ФЛ',
          "отработаны, результата нет", "warn"),
         (f'{no_reason / tot * 100:.0f}%',
-         f'{C.fmt_num(no_reason)} чел',
+         f'{C.fmt_num(no_reason)} ФЛ',
          "потерь без зафиксированной причины ухода", "warn"),
     ]
     cells = "".join(
@@ -6573,7 +6550,7 @@ def _outflow_moves(a: analyze.Analysis) -> str:
 
     Блок «Отток» говорит, сколько людей потеряли. Но «перестал получать зарплату
     здесь» и «перестал получать зарплату у нас» — разные события, и разговор с
-    клиентом по ним разный: в первом случае человек остался клиентом банка,
+    клиентом по ним разный: в первом случае ФЛ остался клиентом банка,
     просто платит ему другая организация. До сих пор это было видно только в
     отдельном разделе «Переток ФЛ» и редкой меткой в строке; здесь — числом,
     рядом с самими потерями.
@@ -6582,7 +6559,7 @@ def _outflow_moves(a: analyze.Analysis) -> str:
     переток — за последнюю пару: ведомости дают пару «откуда → куда» только для
     соседних месяцев. Поэтому число перетока меньше оттока по построению, и
     вычитать одно из другого нельзя. Без этой оговорки строка читалась бы как
-    «остальное — безвозвратные потери», что неправда.
+    «остальное — невозвращённый отток», что неправда.
     """
     f = a.flow or {}
     left = float(f.get("left") or 0)
@@ -6600,7 +6577,7 @@ def _outflow_moves(a: analyze.Analysis) -> str:
     return (
         f'<div class="of-mv">'
         f'<b>Переток внутри банка.</b> За {C.esc(C.month_ru(f.get("m_cur", "")))} '
-        f'зарплату здесь перестали получать {C.fmt_num(left)} человек. Из них '
+        f'зарплату здесь перестали получать {C.fmt_num(left)} ФЛ. Из них '
         f'<b style="color:var(--accent)">{C.fmt_num(moved)}</b> '
         f'({share:.0f}%) стали получать её в другой организации — клиентами '
         f'банка они остались, и это не потеря портфеля банка, хотя для '
@@ -6661,7 +6638,7 @@ def _outflow_section(a: analyze.Analysis, ai: str | None = None,
             '<b>Метка «переток» в строке.</b> Значит, что люди этой '
             'организации стали получать зарплату в ДРУГОЙ организации — то '
             'есть банк их не потерял, и разговор с клиентом здесь другой. '
-            'Подсказка при наведении называет, куда именно и сколько человек, '
+            'Подсказка при наведении называет, куда именно и сколько ФЛ, '
             'а полный список с номерами организаций уходит в выгрузку. '
             'Считается по ведомостям за последнюю пару закрытых месяцев, а '
             'окно оттока — три месяца: поэтому метка есть не у каждой строки, '
@@ -6696,7 +6673,7 @@ def _outflow_section(a: analyze.Analysis, ai: str | None = None,
             summary = "".join(parts)
         # контейнер нужен выгрузке: по нему она находит таблицу свода именно
         # выбранного сегмента, а не строку итога под фильтром
-        summary = f'<div class="of-reasons">{summary}</div>' 
+        summary = f'<div class="of-reasons">{summary}</div>'
         groups.append({"title": "Общий свод по причинам оттока",
                        "sub": _reasons_tab_sub(o), "html": summary})
     # Вторая плашка — обратный срез: не «где не получилось», а кого вернули.
@@ -6708,7 +6685,7 @@ def _outflow_section(a: analyze.Analysis, ai: str | None = None,
             "title": "Вернулись",
             "sub": (f'{C.fmt_num(n_ret)} '
                     f'{_plural(n_ret, "клиент", "клиента", "клиентов")} · возврат '
-                    f'{C.fmt_num(o.get("ret_returned") or 0)} чел'),
+                    f'{C.fmt_num(o.get("ret_returned") or 0)} ФЛ'),
             "html": _returned_group(o["top_returned"], unit, o)})
     for rows_src, title, lead, kind, n_all, kept_all in (
         (o.get("top_promised") or [], "Обещали вернуться, но не вернулись",
@@ -6725,15 +6702,15 @@ def _outflow_section(a: analyze.Analysis, ai: str | None = None,
         if not rows_src:
             continue
         # В подписи плашки — ИТОГ группы, а показанное число строк названо топом.
-        # Раньше стояло «15 клиентов · потери 2 225 чел»: это длина таблицы, а
+        # Раньше стояло «15 клиентов · потери 2 225 ФЛ»: это длина таблицы, а
         # не размер проблемы, и раздел выглядел в пятнадцать раз спокойнее.
         n, kept = len(rows_src), sum(r["kept"] for r in rows_src)
         n_all, kept_all = max(n_all, n), max(kept_all, kept)
         sub = (f'{C.fmt_num(n_all)} '
                f'{_plural(n_all, "клиент", "клиента", "клиентов")} · потери '
-               f'{C.fmt_num(kept_all)} чел')
+               f'{C.fmt_num(kept_all)} ФЛ')
         if n_all > n:
-            sub += f' · в таблице топ-{n} на {C.fmt_num(kept)} чел'
+            sub += f' · в таблице топ-{n} на {C.fmt_num(kept)} ФЛ'
         groups.append({"title": title, "sub": sub,
                        "html": _outflow_group(rows_src, unit, title, lead, kind,
                                               (a.dates or {}).get("label", ""),
@@ -6832,11 +6809,11 @@ def _outflow_reasons(o: dict) -> str:
             f'Причина ухода зафиксирована в задачах у '
             f'<b>{C.fmt_num(o.get("reason_known_n", 0))}</b> из '
             f'{C.fmt_num(o.get("n_all", 0))} организаций — это <b>{cov:.0f}%</b> '
-            f'безвозвратных потерь уровня. Доли в таблице считаются от этой части, '
+            f'невозвращённого оттока уровня. Доли в таблице считаются от этой части, '
             f'а не от всех потерь.</p>')
     return ('<h4 style="margin-top:22px">Из-за чего уходят — свод по причинам</h4>'
             + note
-            + C.table(["Причина ухода", "организаций", "потери, чел", "доля потерь",
+            + C.table(["Причина ухода", "организаций", "потери, ФЛ", "доля потерь",
                        "обещали вернуться", "отработали без результата"],
                       rows, num_cols=[1, 2, 3]))
 
@@ -6845,7 +6822,7 @@ def _reasons_tab_sub(o: dict) -> str:
     """Подпись плашки свода: сколько причин и какую долю потерь они объясняют."""
     if o.get("analytics"):
         data = o["analytics"]
-        return f'B2B · {C.fmt_num(data.get("b2b", 0))} чел · сравнение год к году'
+        return f'B2B · {C.fmt_num(data.get("b2b", 0))} ФЛ · сравнение год к году'
     rows = o.get("reasons") or []
     cov = (float(o.get("reason_known_kept") or 0) / o["tot_kept"] * 100
            if o.get("tot_kept") else 0)
@@ -6865,7 +6842,7 @@ def _promise_cell(r: dict, cur_label: str) -> str:
     parts = []
     qty = p.get("qty")
     if qty:
-        parts.append(f'обещали вернуть <b>{C.fmt_num(qty)}</b> чел')
+        parts.append(f'обещали вернуть <b>{C.fmt_num(qty)}</b> ФЛ')
     else:
         parts.append("обещали вернуть получателей")
     month = str(p.get("month") or "")
@@ -6970,11 +6947,11 @@ def _outflow_group(rows_src: list, unit: str, title: str, lead: str,
     kept_all = max(float(kept_all or 0), tot)
     cap = (f'{C.esc(title)} — {C.fmt_num(n_all)} '
            f'{_plural(n_all, "клиент", "клиента", "клиентов")} на '
-           f'{C.fmt_num(kept_all)} чел')
+           f'{C.fmt_num(kept_all)} ФЛ')
     if n_all > len(rows):
         cap += (f'<span class="gd-note" style="display:block;font-weight:400">'
                 f'в таблице — топ-{len(rows)} по размеру потерь на '
-                f'{C.fmt_num(tot)} чел; полный список уходит в выгрузку</span>')
+                f'{C.fmt_num(tot)} ФЛ; полный список уходит в выгрузку</span>')
     return (
         f'<h4 style="margin-top:22px">{cap}</h4>'
         f'<p class="g-act" style="margin:0 0 10px">{C.esc(lead)}</p>'
@@ -7014,7 +6991,7 @@ def _returned_group(rows_src: list, unit: str, o: dict) -> str:
             kept_cell = f'<b style="color:var(--bad)">−{C.fmt_num(r["kept"])}</b>'
         p = r.get("promise") or {}
         if p.get("qty"):
-            work = (f'обещали вернуть {C.fmt_num(p["qty"])} чел · '
+            work = (f'обещали вернуть {C.fmt_num(p["qty"])} ФЛ · '
                     + ('<span style="color:var(--good)">обещание выполнено</span>'
                        if r["ret"] + 0.5 >= p["qty"] else
                        '<span style="color:var(--warn)">вернулось меньше '
@@ -7052,7 +7029,7 @@ def _returned_group(rows_src: list, unit: str, o: dict) -> str:
     # его просто не пишем, а не печатаем ноль
     full = (f'Полностью вернулись {C.fmt_num(n_full)} '
             f'{_plural(n_full, "клиент", "клиента", "клиентов")} '
-            f'({C.fmt_num(ret_full)} чел). ' if n_full else "")
+            f'({C.fmt_num(ret_full)} ФЛ). ' if n_full else "")
     lead = (f'Возврат — это люди, которые ушли в окне отчёта и снова получают '
             f'зарплату у нас; он считается по витрине возвратов, а не по задачам. '
             f'{full}По {C.fmt_num(n_task)} '
@@ -7060,12 +7037,12 @@ def _returned_group(rows_src: list, unit: str, o: dict) -> str:
             f'велись задачи.')
     tail = (f'<p class="sub" style="font-size:13px;margin:10px 0 0">В таблице '
             f'{len(rows)} {_plural(len(rows), "клиент", "клиента", "клиентов")} '
-            f'из {C.fmt_num(n_all)} — на них {C.fmt_num(shown)} чел возврата из '
+            f'из {C.fmt_num(n_all)} — на них {C.fmt_num(shown)} ФЛ возврата из '
             f'{C.fmt_num(o.get("ret_returned") or 0)}.</p>'
             if n_all > len(rows) else "")
     return (
         f'<h4 style="margin-top:22px">Кого вернули — возврат '
-        f'{C.fmt_num(o.get("ret_returned") or 0)} чел по {C.fmt_num(n_all)} '
+        f'{C.fmt_num(o.get("ret_returned") or 0)} ФЛ по {C.fmt_num(n_all)} '
         f'{_plural(n_all, "клиенту", "клиентам", "клиентам")}</h4>'
         f'<p class="g-act" style="margin:0 0 10px">{lead}</p>'
         + C.table(cols, rows, num_cols=[1, 2, 3, 4], row_attrs=attrs) + tail
@@ -7155,4 +7132,4 @@ def _pct(exec_pct) -> str:
         # округление отбрасываем вниз: 99.96% округлились бы в «100.0%» и снова
         # встали бы рядом с жёлтым, ради чего вся эта ветка и написана
         return f"{math.floor(p * 10) / 10:.1f}%".replace(".", ",")
-    return f"{p:.0f}%"
+    return f"{p:.1f}%".replace(".", ",")
