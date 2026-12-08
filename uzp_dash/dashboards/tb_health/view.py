@@ -22,6 +22,7 @@ from ...render import veil
 from ... import progress
 from . import analyze, bank, outflow_view, prompts, queries, segments, snapshot, visual
 from .compact import compact_report
+from .card_templates import share_cards
 from .freshness import orgs_snapshot
 
 SEG_ORDER = segments.ORDER   # короткие названия сегментов (КСБ, РГС, …)
@@ -260,7 +261,7 @@ def build(ctx: Context) -> str:
         meta=meta,
         body=(_BOOT_JS + _tabs([a for a, _ in levels]) + _help_bar() + bodies
               + _cell_dialog() + _tb_portfolio_dialog(sb, preps, b)
-              + _HID.script() + _help_data() + _HELP_JS
+              + _HID.script(reusable=True) + _help_data() + _HELP_JS
               + _IND_JS + _SEGM_JS + _GD_JS + _LVL_JS + _OF_JS + _CELL_JS + _OFD_JS
               + _MX_JS + _TBDYN_JS + _FLOW_JS),
         # ux-fix.css — наши правки поверх дизайна (сам ux.css остаётся копией макета)
@@ -300,7 +301,7 @@ def build(ctx: Context) -> str:
               f'<script>{_asset("tour.js.txt")}</script>'
               f'{_WHATS_NEW_JS}'),
     )
-    return compact_report(html, TITLE)
+    return compact_report(share_cards(html), TITLE)
 
 
 def _data_lag(ref_closed: str) -> int:
@@ -4834,9 +4835,36 @@ function gpTab(btn){
   var d = btn.closest('dialog');
   if(d) gpShow(d, btn.getAttribute('data-pane'));
 }
+let gosbTemplates;
+function prepareGosb(dialog){
+  if(!dialog.classList.contains('gp') || dialog.querySelector('.gp-pane')) return;
+  const source = document.getElementById('gosb-templates');
+  if(!source) return;
+  if(!gosbTemplates){
+    gosbTemplates = JSON.parse(source.textContent);
+    source.textContent = '';
+  }
+  const [templates, cards] = gosbTemplates;
+  const card = cards[dialog.id];
+  if(!card) return;
+  const [layout, values] = card;
+  const parts = [];
+  let index = 0;
+  for(const key of layout){
+    const template = templates[key];
+    parts.push(template[0]);
+    for(let i=1; i<template.length; i++) parts.push(values[index++], template[i]);
+  }
+  dialog.querySelector('.gd-sheet').insertAdjacentHTML('beforeend', parts.join(''));
+  if(window.fillPortfolioLabels) window.fillPortfolioLabels(dialog);
+  initOutflowTabs(dialog);
+  window.addPortfolioExports(dialog);
+  delete cards[dialog.id];
+}
 function gdOpen(id){
   var d=document.getElementById('gd-'+id);
   if(!d) return;
+  prepareGosb(d);
   gdLift(d);
   var first = d.querySelector('.gp-tab');
   if(first) gpShow(d, first.getAttribute('data-pane'));
@@ -5014,6 +5042,7 @@ function exportCardPdf(uid){
   var main = document.getElementById('gd-' + uid);
   var root = document.getElementById('print-root');
   if(!main || !root) return;
+  prepareGosb(main);
   var mainSheet = main.querySelector('.gd-sheet');
   if(!mainSheet) return;
   root.innerHTML = '';
@@ -5337,8 +5366,8 @@ _XLS_JS = """
     var rows = hook ? hook() : tableRows(t);
     window.xlsxDownload(tableTitle(t), rows);
   }
-  function addButtons(){
-    Array.prototype.forEach.call(document.querySelectorAll('table'), function(t){
+  function addButtons(root){
+    Array.prototype.forEach.call((root || document).querySelectorAll('table'), function(t){
       if(t.dataset.xlsReady === '1') return;
       /* раздел, помеченный .no-xls, кнопок не получает: там распределения, а
          не списки — выгружать из них в Excel нечего */
@@ -5375,6 +5404,7 @@ _XLS_JS = """
       else { host.parentNode.insertBefore(bar, host); }
     });
   }
+  window.addPortfolioExports = addButtons;
   addButtons();
   /* уровни переключаются, карточки открываются — таблицы в них те же, но
      разметку двигает скрипт дизайна, поэтому проверяем ещё раз после кликов */
@@ -5425,13 +5455,14 @@ function ofTab(btn, i){
   });
   w.querySelectorAll(':scope > .of-pane').forEach(function(p, k){ p.hidden = (k !== i); });
 }
-(function(){
-  document.querySelectorAll('.of-wrap').forEach(function(w){
+function initOutflowTabs(root){
+  root.querySelectorAll('.of-wrap').forEach(function(w){
     if(w.querySelectorAll(':scope > .of-tabs > .of-tab').length < 2) return;
     w.classList.add('tabbed');
     w.querySelectorAll(':scope > .of-pane').forEach(function(p, k){ p.hidden = (k !== 0); });
   });
-})();
+}
+initOutflowTabs(document);
 </script>
 """
 

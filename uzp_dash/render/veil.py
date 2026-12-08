@@ -189,7 +189,7 @@ class Hidden:
             return ""
         return f' data-vt="{self._n(s)}"'
 
-    def script(self) -> str:
+    def script(self, *, reusable: bool = False) -> str:
         """Хранилище и заполнение. Ставится ПОСЛЕ всей размеченной подписи.
 
         Заполнение идёт синхронно, по ходу разбора документа, а не по
@@ -199,9 +199,9 @@ class Hidden:
         if not self._list:
             return ""
         holder, expr = hide(self._list, self.slot)
-        return (holder + "<script>(function(){var D=" + expr + ",i,e;"
-                "var a=document.querySelectorAll('.vx');"
-                "for(i=0;i<a.length;i++){e=a[i];e.textContent=D[+e.getAttribute('data-v')];}"
-                "var b=document.querySelectorAll('[data-vt]');"
-                "for(i=0;i<b.length;i++){e=b[i];e.title=D[+e.getAttribute('data-vt')];}"
-                "})();</script>")
+        expose = "window.fillPortfolioLabels=fill;" if reusable else ""
+        return (holder + "<script>(function(){var D=" + expr + ";"
+                "function fill(root){"
+                "root.querySelectorAll('.vx').forEach(function(e){e.textContent=D[+e.dataset.v];});"
+                "root.querySelectorAll('[data-vt]').forEach(function(e){e.title=D[+e.dataset.vt];});"
+                "}fill(document);" + expose + "})();</script>")
