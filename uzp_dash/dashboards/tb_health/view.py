@@ -5089,6 +5089,8 @@ function exportLevelPdf(idx){
   clone.removeAttribute('hidden');
   clone.querySelectorAll('.fit-nav,.fit-ranking').forEach(el=>el.remove());
   clone.querySelectorAll('.fit-away').forEach(el=>el.classList.remove('fit-away'));
+  clone.querySelectorAll('.analysis-away').forEach(el=>el.classList.remove('analysis-away'));
+  clone.querySelectorAll('.compact-analysis').forEach(el=>el.style.zoom = '');
   const overview = clone.querySelector('.pd-overview');
   if(overview) overview.style.zoom = '';
 

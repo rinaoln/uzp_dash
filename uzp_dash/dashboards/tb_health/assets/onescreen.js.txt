@@ -126,15 +126,12 @@
         grp.remove();                              /* его текст — имя вкладки и заголовок на печати */
         tabs(sx, [{t: 'Портфель', els: a},
                   {t: (grp.textContent || 'Портфель со стороны людей').trim(), els: b}], 'st');
-        /* слева отрасли, справа сегменты и глубина; строки сетки — после
-           общих строк вкладки (дата данных, плитки, пояснение) */
-        var p0 = sx.querySelector('.os-st-0');
-        var lead = kids(p0).filter(function(c){ return !c.classList.contains('st-panel') && !c.classList.contains('os-pane-t'); }).length;
-        var pn = p0.querySelectorAll(':scope > .st-panel');
-        var r = lead + 1;
-        if(pn[0]){ pn[0].style.gridColumn = '1'; pn[0].style.gridRow = r + ' / span 2'; }
-        if(pn[2]){ pn[2].style.gridColumn = '2'; pn[2].style.gridRow = String(r); }
-        if(pn[1]){ pn[1].style.gridColumn = '2'; pn[1].style.gridRow = String(r + 1); }
+        // Каждая таблица занимает всю ширину. Общие показатели остаются над вкладками.
+        const portfolio = sx.querySelector('.os-st-0');
+        const panels = [...portfolio.querySelectorAll(':scope > .st-panel')];
+        tabs(portfolio, panels.map(panel=>({
+          t:panel.querySelector('h4,h5').textContent.trim(), els:[panel]
+        })), 'portfolio');
       }
     }
     /* --- Динамика --- */
@@ -170,6 +167,36 @@
       var cols = Math.min(3, Math.max(1, paras));
       if(paras >= 4 && n < 700) cols = 2;
       body.classList.add('os-cols-' + cols);
+    });
+    l.querySelectorAll(':scope > section:is([id$="-flow"],[id$="-struct"],[id$="-trend"])').forEach(section=>{
+      if(section.classList.contains('compact-analysis')) return;
+      section.classList.add('compact-analysis');
+      section.querySelectorAll('.card.ai.os-ai').forEach(conclusion=>{
+        const details = document.createElement('details');
+        details.className = 'analysis-summary';
+        const summary = document.createElement('summary');
+        summary.textContent = 'Вывод';
+        conclusion.querySelector('.ai-head')?.remove();
+        details.append(summary,conclusion.querySelector('.os-ai-body'));
+        conclusion.append(details);
+      });
+      // На телефоне название столбца показываем рядом с каждым значением.
+      function labelTable(table){
+        if(!table.tHead || !table.tHead.rows.length) return;
+        const headings = [...table.tHead.rows[0].cells].map(cell=>cell.textContent.trim());
+        for(const body of table.tBodies){
+          for(const row of body.rows){
+            [...row.cells].forEach((cell,i)=>cell.dataset.column=headings[i] || '');
+          }
+        }
+        table.dataset.labelsReady = '1';
+      }
+      section.querySelectorAll('table:not(.sm-tbl)').forEach(table=>{
+        labelTable(table);
+        for(const body of table.tBodies){
+          new MutationObserver(()=>labelTable(table)).observe(body,{childList:true});
+        }
+      });
     });
     /* --- описание раздела — в подсказку к названию --- */
     l.querySelectorAll(':scope > section').forEach(function(s){
@@ -249,6 +276,96 @@
     bar.firstChild.disabled = index===0;
     bar.lastChild.disabled = index===count-1;
   }
+  // При смене вкладки измеряем только открытый раздел. Строки остаются
+  // в исходной таблице, поэтому фильтры и Excel работают со всем набором.
+  let requestedPane = null;
+  function fitAnalysis(level,section){
+    const target = requestedPane;
+    requestedPane = null;
+    level.querySelector('.rep-foot')?.classList.remove('fit-away');
+    const old = section.querySelector('.fit-nav');
+    const previous = old?.querySelector('select').selectedIndex || 0;
+    old?.remove();
+    level.querySelectorAll('.analysis-away').forEach(e=>e.classList.remove('analysis-away'));
+    section.style.zoom = '';
+    if([...section.querySelectorAll('details[open]:not(.section-details)')].some(e=>e.offsetHeight)) return;
+    const fits = () => document.documentElement.scrollHeight<=document.documentElement.clientHeight;
+    if(fits()) return;
+    if(innerWidth>=1000){
+      for(const scale of [0.95,0.9,0.85,0.82]){
+        section.style.zoom = scale;
+        if(fits()) return;
+      }
+      section.style.zoom = '';
+    }
+    const pages = [];
+    const bar = controls('Страницы раздела',show);
+    section.prepend(bar);
+    const blocks = [];
+    function collect(node,label){
+      if(!node.getClientRects().length || node.matches('script,style,.fit-nav')) return;
+      const title = node.querySelector(':scope > :is(h3,h4,h5,.of-tab.on,.gp-tab.on)');
+      label = title?.textContent.trim() || label;
+      const children = [...node.children].filter(e=>e.getClientRects().length && !e.matches('thead,caption,colgroup'));
+      // Заголовки таблиц остаются на каждой странице. Кнопки переключения,
+      // графики и отдельные строки всегда показываем целиком.
+      if(children.length && !node.matches('tr,svg,button,details,.os-tabs,.of-tabs,.st-tile,.tr-cmp-i,.ind-flt,.sec-next,.rep-foot,.chart,.gd-note,.source-note,.os-ai,.xls-bar,.st-foot,.ch-cap,.tr-cmp,select,p,h3,h4,h5,summary')){
+        children.forEach(child=>collect(child,label));
+      }else{
+        blocks.push({node,label});
+      }
+    }
+    const body = section.querySelector('.section-body');
+    if(!body){bar.remove();return;}
+    collect(body,'Обзор');
+    const footer = level.querySelector('.rep-foot');
+    if(footer) collect(footer,'Контакты');
+    // При измерении добавляем только очередной блок и его родителей.
+    // Это особенно важно для длинных таблиц по подразделениям.
+    const visible = new Set();
+    for(const block of blocks){
+      block.path = [];
+      for(let node=block.node;node && node!==level && node!==section;node=node.parentElement){
+        block.path.push(node);
+        node.classList.add('analysis-away');
+      }
+    }
+    function reveal(block){
+      for(const node of block.path){
+        if(visible.has(node)) break;
+        node.classList.remove('analysis-away');
+        visible.add(node);
+      }
+    }
+    function clear(){
+      visible.forEach(node=>node.classList.add('analysis-away'));
+      visible.clear();
+    }
+    function show(index){
+      clear();
+      pages[index].forEach(reveal);
+      mark(bar,index,pages.length);
+    }
+    let page = [];
+    for(const block of blocks){
+      reveal(block);
+      if(page.length && !fits()){
+        pages.push(page);
+        page=[];
+        clear();
+        reveal(block);
+      }
+      page.push(block);
+    }
+    if(page.length) pages.push(page);
+    if(!pages.length){bar.remove();return;}
+    pages.forEach((items,i)=>{
+      const label = items[0].label.replace(/\s+/g,' ').slice(0,65);
+      bar.querySelector('select').add(new Option((i+1)+' / '+pages.length+' · '+label));
+    });
+    const requested = target ? pages.findIndex(items=>items.some(item=>target.contains(item.node))) : -1;
+    show(requested>=0 ? requested : Math.min(previous,pages.length-1));
+  }
   function ranking(panel){
     if(!panel) return;
     const rows = [...panel.querySelectorAll('.pd-bank-row')];
@@ -273,6 +390,12 @@
       if(!b.disabled) sections.add(new Option(b.title,b.dataset.pdNav,false,b.hasAttribute('aria-current')));
     });
     const level = document.querySelector('.lvl:not([hidden])');
+    const section = level?.querySelector(':scope > .compact-analysis.hub-on');
+    if(section){
+      fitAnalysis(level,section);
+      return;
+    }
+    level?.querySelectorAll('.analysis-away').forEach(e=>e.classList.remove('analysis-away'));
     const overview = level?.querySelector('.pd-overview');
     if(!overview || !overview.offsetHeight) return;
     const previous = overview.querySelector('.fit-nav');
@@ -356,15 +479,29 @@
     };
     show(Math.min(selected,pages.length-1));
   }
-  let frame;
+  let timer;
   function schedule(){
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(fit);
+    clearTimeout(timer);
+    timer = setTimeout(fit,0);
   }
   const observer = new MutationObserver(schedule);
   document.querySelectorAll('.lvl').forEach(l=>observer.observe(l,{attributes:true,attributeFilter:['hidden','data-hub-view']}));
+  document.querySelectorAll('.lvl > section').forEach(section=>observer.observe(section,{attributes:true,attributeFilter:['class']}));
   window.addEventListener('resize',schedule);
   window.visualViewport?.addEventListener('resize',schedule);
+  document.addEventListener('click',event=>{
+    const button = event.target.closest('.compact-analysis :is(.gp-tab,.of-tab)');
+    if(button){
+      const holder = button.parentElement.parentElement;
+      requestedPane = holder.querySelector(':scope > :is(.os-pane,.of-pane):not([hidden])');
+      schedule();
+    }else if(event.target.closest('.compact-analysis summary')){
+      schedule();
+    }
+  });
+  document.addEventListener('change',event=>{
+    if(event.target.closest('.compact-analysis') && !event.target.closest('.fit-nav')) schedule();
+  });
   document.fonts.ready.then(schedule);
   fit();
 })();

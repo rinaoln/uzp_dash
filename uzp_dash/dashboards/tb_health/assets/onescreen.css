@@ -558,3 +558,76 @@
   .pine-design .pd-nav {padding-right:54px}
   .pine-design .hlp-open {top:5px;right:9px;bottom:auto;width:32px;height:32px}
 }
+
+/* Переток, структура и динамика. Ширина таблицы определяется её панелью. */
+@media screen {
+  .pine-design .lvl>.compact-analysis.hub-on .card.ai.os-ai {display:block;padding:7px 14px}
+  .analysis-summary summary {cursor:pointer;color:var(--accent);font-weight:600}
+  .analysis-summary .os-ai-body {margin-top:8px}
+  .pine-design .compact-analysis .os-st-0:not([hidden]) {display:block}
+  .pine-design .compact-analysis .os-st-0>.os-tabs {margin:8px 0!important}
+  .pine-design .compact-analysis :is(.os-tabs,.of-tabs) {display:flex;flex-wrap:wrap;gap:4px;height:auto;position:static}
+  .pine-design .compact-analysis :is(.gp-tab,.of-tab) {min-width:0;white-space:normal;height:auto;overflow-wrap:anywhere}
+  .pine-design .compact-analysis .os-st-0 .st-panel {margin:0;min-width:0}
+  .pine-design .compact-analysis .os-st-0 .sbar {max-width:100%;min-width:0}
+  .pine-design .compact-analysis .os-st-0 .sbar b {white-space:nowrap}
+  .pine-design .compact-analysis .os-st-0 table {width:100%;min-width:0}
+  .pine-design .compact-analysis .os-st-0 th {white-space:normal}
+  .pine-design .compact-analysis .os-tr-0 .chart svg {height:clamp(170px,calc(100dvh - 520px),340px)!important}
+  .pine-design .compact-analysis .os-st-1 .st-tiles {grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+  .pine-design .compact-analysis :is(.st-tile,.st-panel,.os-pane,.tr-cmp-i) {min-width:0;overflow-wrap:anywhere}
+  .pine-design .compact-analysis .ind-flt {flex-wrap:wrap}
+  .pine-design .compact-analysis .ind-flt select {max-width:100%}
+}
+@media screen and (max-height:950px) {
+  .pine-design .lvl>.compact-analysis.hub-on .card {padding:8px 12px}
+  .pine-design .lvl>.compact-analysis.hub-on :is(td,th) {padding:4px 6px;line-height:1.24}
+  .pine-design .lvl>.compact-analysis.hub-on :is(.st-panel,.st-tile,.of-tab,.gp-tab) {padding:5px 9px;min-height:0}
+  .pine-design .lvl>.compact-analysis.hub-on :is(h3,h4,h5,p,.gd-note,.ch-cap,.st-kpis,.os-tabs,.of-tabs,.st-tiles) {margin-block:4px}
+  .pine-design .compact-analysis .st-tile strong {font-size:20px}
+  .pine-design .compact-analysis .of-tabs {display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
+  .pine-design .compact-analysis .tr-cmp-i>strong {font-size:22px}
+}
+@media screen and (max-width:1199px) {
+  .pine-design .lvl>.compact-analysis.hub-on>details>summary {display:none}
+  .pine-design .lvl>.compact-analysis.hub-on .card {padding:10px;margin-block:6px}
+  .pine-design .compact-analysis :is(.st-kpis,.st-tiles,.tr-cmp) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:5px}
+  .pine-design .compact-analysis :is(.gp-tab,.of-tab) {flex:1 1 125px;padding:7px;font-size:13px}
+  .pine-design .compact-analysis .st-panel {padding:8px}
+  .pine-design .compact-analysis .os-tr-0 .chart svg {height:auto!important;max-width:100%}
+}
+@media screen and (max-width:850px) {
+  .pine-design .compact-analysis table[data-labels-ready] {display:block;min-width:0;width:100%}
+  .compact-analysis table[data-labels-ready] thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .compact-analysis table[data-labels-ready] tbody {display:block}
+  .compact-analysis table[data-labels-ready] tr:not([hidden]) {display:block;border-bottom:1px solid var(--separator)}
+  .pine-design .compact-analysis table[data-labels-ready] td {
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    width:auto;min-width:0;white-space:normal;text-align:right;overflow-wrap:anywhere;
+  }
+  .compact-analysis td[data-column]::before {content:attr(data-column);color:var(--text-2);text-align:left}
+  .pine-design .compact-analysis table[data-labels-ready] td:first-child {background:var(--elevated);font-weight:600}
+  .pine-design .compact-analysis .sm-tbl thead {display:none}
+  .pine-design .compact-analysis .sm-tbl .sm-tot::before {content:'В среднем';display:block}
+}
+@media screen {
+  .pine-design .lvl .analysis-away {display:none!important}
+  .pine-design .compact-analysis>.fit-nav {margin:4px 0}
+  .pine-design .compact-analysis .os-st-0 .sbar {display:inline-flex;align-items:center;gap:5px;width:110px;max-width:100%}
+  .pine-design .compact-analysis .os-st-0 .sbar b {position:static;flex:none;margin:0}
+  .pine-design .compact-analysis .os-st-0 .sbar i {flex-shrink:1;min-width:0}
+}
+@media screen and (max-width:1199px) {
+  .pine-design .lvl:has(>.compact-analysis.hub-on)>.hub-back {min-height:0;padding:2px 0;margin:0}
+  .pine-design .lvl:has(>.compact-analysis.hub-on)>.hub-back>:not(.hub-home) {display:none}
+  .pine-design .compact-analysis .section-body {padding:0}
+  .pine-design .compact-analysis .st-tile {padding:6px;min-height:0}
+  .pine-design .compact-analysis .st-tile strong {font-size:19px}
+}
+@media screen and (max-width:480px) {
+  .pine-design .lvl>.compact-analysis.hub-on .of-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pine-design .lvl>.compact-analysis.hub-on .of-tab {padding:4px 6px;line-height:1.2}
+  .pine-design .lvl>.compact-analysis.hub-on .of-tab-n {font-size:11px;line-height:1.2}
+  .pine-design .lvl>.compact-analysis.hub-on .sm-tbl td {padding:2px!important;flex-basis:28%;line-height:1.15}
+  .pine-design .lvl>.compact-analysis.hub-on .sm-tbl td.sm-seg {flex-basis:100%}
+}
