@@ -265,7 +265,7 @@ def build(ctx: Context) -> str:
               + _IND_JS + _SEGM_JS + _GD_JS + _LVL_JS + _OF_JS + _CELL_JS + _OFD_JS
               + _MX_JS + _TBDYN_JS + _FLOW_JS),
         # ux-fix.css — наши правки поверх дизайна (сам ux.css остаётся копией макета)
-        # neon.css — тёмная тема по макету «Зарплатные проекты»; строго ПОСЛЕДНЕЙ,
+        # neon.css — палитра «Зарплатные проекты — Еженедельник»,
         # она перекрашивает всё, что выше. Убрать её — вернётся светлая pine-тема.
         css=(_asset("ux.css") + _asset("ux-fix.css") + _asset("help.css")
              + _asset("pine.css") + _asset("readability.css") + _asset("outflows.css")
