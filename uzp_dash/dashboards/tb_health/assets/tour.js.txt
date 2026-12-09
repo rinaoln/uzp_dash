@@ -37,7 +37,7 @@
      b: 'Портфель за 12 закрытых месяцев. Наведите на точку — увидите значение месяца. «Подробнее» — динамика по сегментам.'},
     {sel: '.pd-loss', t: 'Невозвращённый отток',
      b: 'Сколько людей ушло за три месяца и не вернулось. «Разобрать отток» — причины ухода, обещания вернуть и работа по клиентам.'},
-    {sel: '.pd-nav nav', scope: 'doc', t: 'Разделы отчёта',
+    {sel: '.pd-nav nav, .fit-sections', scope: 'doc', t: 'Разделы отчёта',
      b: 'Вся глубина — здесь: выполнение плана по сегментам, подразделения, потенциал, отток, переток, структура, динамика. Каждый раздел начинается с «Вывода»: если времени мало, достаточно прочитать его.'},
     {sel: '.pd-pdf', scope: 'doc', t: 'Для совещания',
      b: '«Скачать PDF» сохраняет выбранный банк целиком. Подсказки можно пройти ещё раз кнопкой «Подсказки», полная инструкция — по кнопке «?».'}
@@ -92,6 +92,9 @@
     return null;
   }
   function usable(s){
+    const overview = root.querySelector('.pd-overview');
+    const element = root.querySelector(s.sel);
+    if(element && overview?.revealBlock && !element.getClientRects().length) overview.revealBlock(element);
     if(s.pane && window.gpShow && root.matches && root.matches('dialog')) window.gpShow(root, s.pane);
     return target(s);
   }
@@ -155,6 +158,7 @@
     }
     /* в туре только шаги, чей блок есть на этом экране: нумерация честная */
     steps = steps.filter(usable);
+    root.querySelector('.pd-overview')?.revealBlock?.(null);
     if(which === 'gosb' && window.gpShow) window.gpShow(dlg, 'home');
     if(!steps.length){ destroy(); steps = null; return; }
     idx = 0; go(0);

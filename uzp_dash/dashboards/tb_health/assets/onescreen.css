@@ -403,3 +403,158 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* Обзор подстраивается под доступную высоту. Печать получает все блоки. */
+.fit-nav,.fit-sections,.fit-ranking {display:none}
+@media screen {
+  .pine-design .lvl .fit-away,.pine-design .fit-away.rep-foot {display:none!important}
+  .pine-design .fit-nav,.pine-design .fit-ranking {display:flex;align-items:center;justify-content:center;gap:8px;grid-column:1/-1}
+  .pine-design .fit-nav[hidden],.pine-design .fit-ranking[hidden] {display:none}
+  .fit-nav button,.fit-ranking button {background:var(--surface);color:var(--accent);border:1px solid var(--nx-line-strong);border-radius:9px;min-width:36px;height:32px}
+  .fit-nav button:disabled,.fit-ranking button:disabled {opacity:.4}
+  .pine-design .fit-nav select {width:min(65%,360px);min-height:32px;padding:4px 10px}
+  .pine-design .fit-ranking {font-size:12px;margin-top:3px}
+  .pine-design .fit-ranking button {height:26px}
+  .pine-design .pd-overview .pd-bank-list {overflow:visible;flex:none}
+  .pine-design .pd-overview .pd-bank-row {min-height:22px;padding:1px 0}
+  .pine-design .pd-overview .pd-ranking {height:auto}
+  .pine-design .pd-overview .pd-detail-guide {grid-column:1/-1}
+}
+@media screen and (max-height:1100px),screen and (max-width:1199px) {
+  .pine-design .wrap {padding-top:6px;padding-bottom:4px}
+  .pine-design .wrap>header {margin-bottom:4px;padding-bottom:0}
+  .pine-design .pd-overview {gap:6px;margin-bottom:0}
+  .pine-design .pd-overview :is(.pd-actions,.pd-health,.pd-panel,.pd-loss,.pd-metric) {padding:7px 12px;border-radius:12px}
+  .pine-design .pd-overview .pd-task {padding:2px 0;line-height:1.25;font-size:13px}
+  .pine-design .pd-overview .pd-attention {padding:5px 12px}
+  .pine-design .pd-health :is(.hx-i,.chn-i) {padding:5px 9px}
+  .pine-design .pd-health .chn-wrap {margin-top:5px}
+  .pine-design .pd-overview :is(.pd-trend,.pd-loss) {height:auto;min-height:0}
+  .pine-design .pd-overview .pd-trend svg {height:112px;flex:none}
+  .pine-design .rep-foot {margin-top:4px;padding-top:3px}
+}
+@media screen and (max-width:1199px) {
+  .pine-design .pd-nav {position:relative;display:flex;flex-direction:row;align-items:center;padding:5px 12px;gap:10px;height:auto}
+  .pine-design .pd-nav nav,.pine-design .pd-nav .pd-nav-bottom {display:none}
+  .pine-design .pd-nav .fit-sections {display:block;width:auto;flex:1;min-width:0;min-height:34px}
+  .pine-design .wrap {padding-inline:12px}
+  .pine-design .wrap>header h1 {font-size:18px;margin:0}
+  .pine-design .wrap>header .rep-meta {font-size:11px;line-height:1.25;margin:2px 0}
+  .pine-design .top-switchers {display:flex;flex-wrap:wrap;gap:4px;padding:0;margin:4px 0}
+  .pine-design .top-switchers .pd-bank-field {flex:1 1 200px;min-width:0;width:auto}
+  .pine-design .pd-bank-field>span,.pine-design .pd-overview-head {display:none}
+  .pine-design .top-switchers :is(button,summary,select) {min-height:32px;padding:5px 9px;font-size:13px}
+  .pine-design .pd-overview {display:grid;grid-template-columns:minmax(0,1fr)}
+  .pine-design .pd-overview>* {margin:0!important;min-width:0}
+  .pine-design .pd-analysis {display:contents}
+  .pine-design .pd-overview .pd-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:5px}
+  .pine-design .pd-overview .pd-metric {min-height:0}
+  .pine-design .pd-overview .pd-number {font-size:21px!important;margin:2px 0}
+  .pine-design .pd-number small {display:inline!important;margin-left:5px!important}
+  .pine-design .pd-overview :is(.pd-metric-top,.pd-metric-foot) {min-height:0;margin:0;padding:0}
+  .pine-design .pd-overview .pd-metric-details {display:flex;flex-wrap:wrap;gap:4px 10px;margin:0;padding:0}
+  .pine-design .pd-metric-details>div {display:flex;gap:4px;padding:0}
+  .pine-design .pd-health :is(.hx-wrap,.chn-wrap) {padding:0;margin:0;border:0}
+  .pine-design .pd-health :is(.hx,.chn) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:4px}
+  .pine-design .pd-health :is(.hx-i,.chn-i) {position:relative}
+  .pine-design .pd-health :is(.hx-go,.chn-go) {position:absolute;inset:0;font-size:0;background:transparent;margin:0;border:0}
+  .pine-design .pd-health :is(.hx-v,.chn-v) {font-size:18px;margin:0}
+  .pine-design .pd-health :is(.hx-l,.hx-s,.chn-s,.chn-t) {font-size:12px;line-height:1.25}
+  .pine-design .pd-overview .pd-loss {max-width:none}
+}
+@media screen {
+  .pine-design .lvl[data-hub-view="sec"] .rep-foot.fit-away {display:block!important}
+  .pine-design .fit-ranking select {min-height:26px;padding:2px 6px;width:auto;font-size:12px}
+  .pine-design .fit-nav select {min-width:0}
+}
+@media screen and (max-width:1199px) {
+  .pine-design .pd-overview .pd-metric-details>div {flex-direction:row;align-items:center;margin:0}
+  .pine-design .pd-overview .pd-metric-details :is(dt,dd) {margin:0;font-size:12px}
+  .pine-design .pd-overview .pd-metric-details dt small {display:none}
+  .pine-design .pd-overview .pd-metric-top h3 {margin:0}
+  .pine-design .pd-overview .pd-forecast-label {margin:0;font-size:11px}
+  .pine-design .pd-health .hx-top {margin:0 0 4px;gap:4px}
+  .pine-design .pd-health .hx-top :is(h2,h3) {font-size:15px;margin:0}
+  .pine-design .pd-health :is(.hx-i,.chn-i) {display:block;padding:5px 8px}
+  .pine-design .pd-health :is(.hx-s,.chn-s,.hx-l,.chn-t) {display:block;margin:0;min-height:0}
+  .pine-design .pd-health :is(.hx-v,.chn-v) {display:block;margin:1px 0;line-height:1.15}
+  .pine-design .pd-overview .pd-attention {display:flex;flex-wrap:wrap;gap:4px}
+  .pine-design .pd-overview .pd-attention p {margin:0}
+  .pine-design .pd-overview .pd-tools {gap:4px;margin:0}
+  .pine-design .pd-overview .pd-trend-summary {margin-top:4px}
+  .pine-design .pd-overview .pd-trend-foot {margin-top:4px;padding-top:4px}
+}
+@media screen and (max-height:650px) {
+  .pine-design .wrap>header h1 {font-size:15px}
+  .pine-design .pd-overview .pd-trend svg {height:80px}
+  .pine-design .pd-overview .pd-trend {padding-block:3px}
+  .pine-design .pd-overview .pd-chart-period {font-size:10px}
+}
+@media screen and (max-height:500px) {
+  .pine-design .pd-nav {position:relative;padding-block:0}
+  .pine-design .top-switchers {position:static;width:auto}
+  .pine-design .pd-overview .pd-trend-summary {margin:0}
+  .pine-design .pd-overview .pd-trend-summary>b {font-size:15px}
+}
+.fit-meta {display:none}
+@media screen and (max-width:1199px) {
+  .pine-design .wrap>header {display:block;padding:0;min-height:0}
+  .pine-design .fit-meta {display:block;font-size:13px;position:relative;z-index:5}
+  .fit-meta summary {cursor:pointer;font-weight:600}
+  .fit-meta div {position:absolute;background:var(--surface);padding:10px;border:1px solid var(--separator);border-radius:10px}
+  .pine-design .pd-health .hx-top {padding:0;min-height:0}
+  .pine-design .pd-health :is(.hx-names,.chn-lead,.hx-verdict) {font-size:12px;line-height:1.2;margin:0;padding:2px}
+  .pine-design .pd-health .hx-how {margin:3px 0;padding:0}
+  .pine-design .pd-health :is(.hx-i,.chn-i) {height:auto!important;min-height:0!important}
+  .pine-design .pd-health :is(.hx-v,.chn-v,.hx-l,.chn-t,.hx-s,.chn-s) {min-height:0!important;height:auto!important;margin:0!important;padding:0!important}
+  .pine-design .pd-health .chn-t {display:flex;align-items:center;gap:4px}
+}
+@media screen and (min-width:1200px) and (max-height:1100px) {
+  .pine-design .pd-nav {padding-top:2px}
+  .pine-design .pd-nav nav button {padding-block:8px}
+  .pine-design .pd-overview .pd-health :is(.hx-top,.hx-names,.hx-l,.chn-t,.hx-s,.chn-s) {min-height:0;margin:0;line-height:1.22}
+  .pine-design .pd-overview .pd-health .hx-top {margin-bottom:4px}
+  .pine-design .pd-overview .pd-health .hx-how {top:5px}
+  .pine-design .pd-overview .pd-health :is(.hx-i,.chn-i) {padding:4px 8px}
+  .pine-design .pd-overview .pd-metric-details {line-height:1.2}
+  .pine-design .pd-overview .pd-panel-title {margin:0}
+  .pine-design .pd-overview .pd-trend svg {height:95px}
+  .pine-design .rep-foot {display:flex;gap:12px;flex-wrap:wrap}
+  .pine-design .rep-foot>div {margin:0;font-size:11px}
+}
+@media screen and (max-width:1199px) {
+  .pine-design .wrap>header :is(h1,.rep-meta) {display:none!important}
+  .pine-design .fit-meta summary {line-height:1.2}
+  .pine-design .pd-health .hx-top {display:flex;flex-wrap:wrap;align-items:center}
+  .pine-design .pd-health .hx-top .chn-lead {margin:0}
+  .pine-design .pd-health .hx-how {position:static}
+  .pine-design .pd-overview .pd-metric-details dt small {display:none!important}
+  .pine-design .pd-health .hx-i .hx-go,.pine-design .pd-health .chn-i .chn-go {font-size:0!important;color:transparent!important}
+}
+@media screen and (max-height:500px) and (max-width:1199px) {
+  .pine-design .wrap>header {margin:0}
+  .pine-design .fit-meta summary {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pine-design .pd-overview .pd-trend svg {height:55px}
+}
+/* На ноутбуке ставим отток рядом с прогнозом, поручения рядом с графиком. */
+@media screen and (min-width:1200px) and (max-height:840px) {
+  .pine-design .pd-overview:not(:has(.fit-nav)) .pd-metrics {display:contents}
+  .pine-design .pd-overview:not(:has(.fit-nav)) :is(.pd-metric,.pd-loss) {grid-column:span 3;grid-row:2;margin:0}
+  .pine-design .pd-overview:not(:has(.fit-nav)) .pd-loss {display:flex;flex-direction:column;justify-content:center;gap:2px}
+  .pine-design .pd-overview:not(:has(.fit-nav)) .pd-loss-number {font-size:21px!important}
+  .pine-design .pd-overview:not(:has(.fit-nav)) .pd-actions {grid-column:9/-1;order:2}
+  .pine-design .pd-overview:not(:has(.fit-nav)) :is(.pd-trend,.pd-ranking) {order:1}
+  .pine-design .pd-overview:not(:has(.fit-nav)) .pd-tools {order:3}
+}
+@media screen and (min-width:1200px) and (max-height:840px) {
+  .pine-design .pd-overview .pd-trend svg {height:76px}
+  .pine-design .pd-overview .pd-trend-summary {margin:0}
+  .pine-design .pd-overview .pd-trend-summary>b {font-size:18px}
+  .pine-design .pd-overview .pd-trend-foot {margin:0;padding-top:2px}
+  .pine-design .wrap>header .rep-meta {font-size:11px;line-height:1.15}
+  .pine-design .pd-overview .pd-health .hx-i,.pine-design .pd-overview .pd-health .chn-i {padding-block:3px}
+}
+@media screen and (max-width:1199px) {
+  .pine-design .pd-nav {padding-right:54px}
+  .pine-design .hlp-open {top:5px;right:9px;bottom:auto;width:32px;height:32px}
+}

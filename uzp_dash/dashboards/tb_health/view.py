@@ -5087,6 +5087,10 @@ function exportLevelPdf(idx){
   root.innerHTML = '';
   var clone = lvl.cloneNode(true);
   clone.removeAttribute('hidden');
+  clone.querySelectorAll('.fit-nav,.fit-ranking').forEach(el=>el.remove());
+  clone.querySelectorAll('.fit-away').forEach(el=>el.classList.remove('fit-away'));
+  const overview = clone.querySelector('.pd-overview');
+  if(overview) overview.style.zoom = '';
 
   var mgmt = document.getElementById('mgmt-lvl-' + idx);
   if(mgmt){

@@ -212,3 +212,159 @@
   document.addEventListener('click', function(){ setTimeout(fit, 0); });
   fit();
 })();
+
+
+/* Сначала пробуем показать весь обзор. Если места мало, разбиваем его
+   по фактической высоте блоков выбранного банка. */
+(function(){
+  const nav = document.querySelector('.pd-nav');
+  if(!nav) return;
+  const header = document.querySelector('.wrap>header');
+  const meta = document.createElement('details');
+  meta.className = 'fit-meta';
+  meta.append(document.createElement('summary'),document.createElement('div'));
+  meta.firstChild.textContent = header.querySelector('h1').textContent;
+  meta.lastChild.textContent = header.querySelector('.rep-meta')?.textContent || '';
+  header.append(meta);
+
+  const sections = document.createElement('select');
+  sections.className = 'fit-sections';
+  sections.setAttribute('aria-label','Раздел отчёта');
+  nav.append(sections);
+  sections.onchange = () => nav.querySelector('[data-pd-nav="'+sections.value+'"]').click();
+
+  function controls(label, change){
+    const bar = document.createElement('div');
+    bar.className = 'fit-nav';
+    bar.innerHTML = '<button type="button" aria-label="Назад">←</button><select></select><button type="button" aria-label="Далее">→</button>';
+    const select = bar.querySelector('select');
+    select.setAttribute('aria-label',label);
+    select.onchange = () => change(select.selectedIndex);
+    bar.firstChild.onclick = () => change(select.selectedIndex-1);
+    bar.lastChild.onclick = () => change(select.selectedIndex+1);
+    return bar;
+  }
+  function mark(bar,index,count){
+    bar.querySelector('select').selectedIndex = index;
+    bar.firstChild.disabled = index===0;
+    bar.lastChild.disabled = index===count-1;
+  }
+  function ranking(panel){
+    if(!panel) return;
+    const rows = [...panel.querySelectorAll('.pd-bank-row')];
+    const size = innerHeight<550 ? 3 : innerHeight<=840 ? 4 : innerHeight<=950 ? 5 : 8;
+    let bar = panel.querySelector('.fit-ranking');
+    if(bar) bar.remove();
+    const count = Math.ceil(rows.length/size);
+    function show(index){
+      rows.forEach((row,i)=>row.classList.toggle('fit-away',Math.floor(i/size)!==index));
+      mark(bar,index,count);
+    }
+    bar = controls('Подразделения',show);
+    bar.className = 'fit-ranking';
+    bar.hidden = count<=1;
+    for(let i=0;i<count;i++) bar.querySelector('select').add(new Option((i*size+1)+'–'+Math.min(rows.length,(i+1)*size)+' из '+rows.length));
+    panel.append(bar);
+    show(0);
+  }
+  function fit(){
+    sections.replaceChildren();
+    nav.querySelectorAll('[data-pd-nav]').forEach(b=>{
+      if(!b.disabled) sections.add(new Option(b.title,b.dataset.pdNav,false,b.hasAttribute('aria-current')));
+    });
+    const level = document.querySelector('.lvl:not([hidden])');
+    const overview = level?.querySelector('.pd-overview');
+    if(!overview || !overview.offsetHeight) return;
+    const previous = overview.querySelector('.fit-nav');
+    const selected = previous?.querySelector('select').selectedIndex || 0;
+    previous?.remove();
+    delete overview.revealBlock;
+    overview.style.zoom = '';
+    level.querySelectorAll('.fit-away').forEach(e=>e.classList.remove('fit-away'));
+    ranking(overview.querySelector('.pd-ranking'));
+    const limit = document.documentElement.clientHeight;
+    const fits = () => document.documentElement.scrollHeight<=limit;
+    if(fits()) return;
+    if(innerWidth>=1200){
+      for(const scale of [0.95,0.9,0.85,0.82,0.8]){
+        overview.style.zoom = scale;
+        if(fits()) return;
+      }
+      overview.style.zoom = '';
+    }
+
+    // Держим связанные показатели вместе. Делим группу по карточкам,
+    // только если она сама выше доступного места.
+    const groups = [
+      ['Показатели','.pd-detail-guide,.pd-metrics>.pd-metric'],
+      ['Задачи','.pd-attention,.pd-actions>.pd-task,.pd-actions>.pd-empty'],
+      ['Здоровье портфеля','.hx-i'],
+      ['Сценарий','.chn-i,.pd-health>.source-note'],
+      ['Динамика','.pd-trend'],
+      ['Подразделения','.pd-ranking'],
+      ['Отток','.pd-loss'],
+      ['Ссылки','.pd-tools,.rep-foot']
+    ].map(([label,selector])=>({label,items:[...level.querySelectorAll(selector)].filter(e=>overview.contains(e)||e.matches('.rep-foot'))}))
+      .filter(g=>g.items.length);
+    const containers = [...overview.querySelectorAll('.pd-metrics,.pd-actions,.hx-wrap,.chn-wrap,.pd-health,.pd-analysis')];
+    const pages = [];
+    function render(page){
+      const visible = new Set(page.flatMap(g=>g.items));
+      groups.forEach(g=>g.items.forEach(e=>e.classList.toggle('fit-away',!visible.has(e))));
+      containers.forEach(box=>box.classList.toggle('fit-away',![...visible].some(e=>box.contains(e))));
+    }
+    function show(index){
+      render(pages[index]);
+      mark(bar,index,pages.length);
+      overview.style.zoom = '';
+      if(!fits()){
+        const excess = document.documentElement.scrollHeight-limit;
+        overview.style.zoom = Math.max(0.82,1-(excess+3)/overview.offsetHeight);
+      }
+    }
+    const bar = controls('Страницы обзора',show);
+    overview.prepend(bar);
+    let page = [];
+    function append(group){
+      render([...page,group]);
+      if(fits()){
+        page.push(group);
+        return;
+      }
+      if(page.length){
+        pages.push(page);
+        page = [];
+        render([group]);
+      }
+      if(!fits() && group.items.length>1){
+        group.items.forEach(item=>append({label:group.label,items:[item]}));
+      }else{
+        page.push(group);
+      }
+    }
+    groups.forEach(append);
+    pages.push(page);
+    pages.forEach((p,i)=>{
+      const labels = [...new Set(p.map(g=>g.label))];
+      bar.querySelector('select').add(new Option((i+1)+' / '+pages.length+' · '+labels.join(' · ')));
+    });
+    overview.revealBlock = element => {
+      if(!element){ show(0); return; }
+      const index = pages.findIndex(page=>page.some(group=>group.items.some(item=>
+        item.contains(element) || element.contains(item))));
+      if(index>=0) show(index);
+    };
+    show(Math.min(selected,pages.length-1));
+  }
+  let frame;
+  function schedule(){
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(fit);
+  }
+  const observer = new MutationObserver(schedule);
+  document.querySelectorAll('.lvl').forEach(l=>observer.observe(l,{attributes:true,attributeFilter:['hidden','data-hub-view']}));
+  window.addEventListener('resize',schedule);
+  window.visualViewport?.addEventListener('resize',schedule);
+  document.fonts.ready.then(schedule);
+  fit();
+})();
