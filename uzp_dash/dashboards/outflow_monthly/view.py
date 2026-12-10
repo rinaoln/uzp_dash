@@ -13,6 +13,7 @@ from ...render import veil
 from ...render.components import month_ru
 from ... import config, progress
 from ..tb_health import outflows as O, reason_quality
+from ..tb_health.compact import compact_report
 
 # Положительный возврат по предыдущей когорте ИНН. Строка с пустыми
 # ключами сохраняет дату доступного среза, даже если в нём все возвраты нулевые.
@@ -362,4 +363,5 @@ def build(ctx):
         raise
     except Exception as err:
         progress.warn(f"Не удалось прочитать предыдущие возвраты: {err}")
-    return render(source, prior, demo=config.CONTOUR == "open")
+    html = render(source, prior, demo=config.CONTOUR == "open")
+    return compact_report(html, "Зарплатные проекты · Отток по месяцам")
