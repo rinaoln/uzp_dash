@@ -23,7 +23,9 @@
   document.querySelectorAll('.lvl').forEach(function(l){var o=document.createElement('option');o.value=l.id.slice(4);o.textContent=l.querySelector('.lvl-name').textContent;select.append(o);});
   select.addEventListener('change',function(){var t=document.querySelector('.lvl-tab[data-lvl="'+select.value+'"]');if(t)t.click();});field.append(select);toolbar.prepend(field);
   if(originalFields[1]){var details=document.createElement('details');details.className='pd-search-gosb';details.innerHTML='<summary>Найти ГОСБ</summary>';details.append(originalFields[1]);toolbar.append(details);}
-  var pdf=document.createElement('button');pdf.type='button';pdf.className='pd-pdf';pdf.textContent='Скачать PDF';pdf.onclick=function(){var l=active();if(l)window.exportLevelPdf(Number(l.id.slice(4)));};toolbar.append(pdf);
+  if(!document.body.hasAttribute('data-no-exports')){
+   var pdf=document.createElement('button');pdf.type='button';pdf.className='pd-pdf';pdf.textContent='Скачать PDF';pdf.onclick=function(){var l=active();if(l)window.exportLevelPdf(Number(l.id.slice(4)));};toolbar.append(pdf);
+  }
  }
  document.addEventListener('click',function(ev){
   if(ev.target.closest('[data-pd-management]')){var l=active();var dialog=l&&document.getElementById('mgmt-'+l.id);if(dialog&&!dialog.open)dialog.showModal();return;}

@@ -250,7 +250,8 @@
   const meta = document.createElement('details');
   meta.className = 'fit-meta';
   meta.append(document.createElement('summary'),document.createElement('div'));
-  meta.firstChild.textContent = header.querySelector('h1').textContent;
+  meta.firstChild.textContent = document.body.hasAttribute('data-no-exports')
+    ? 'Анализ портфеля · без выгрузок' : header.querySelector('h1').textContent;
   meta.lastChild.textContent = header.querySelector('.rep-meta')?.textContent || '';
   header.append(meta);
 

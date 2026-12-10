@@ -662,3 +662,9 @@
     align-self: center;
   }
 }
+
+.no-export-notice {
+  display:block;
+  color:var(--text);
+  font-weight:600;
+}

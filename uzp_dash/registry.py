@@ -6,9 +6,10 @@ from __future__ import annotations
 
 import importlib
 import pkgutil
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from uuid import uuid4
 from typing import Callable
 
 from . import config, llm, progress
@@ -22,6 +23,7 @@ class Context:
     llm: Callable[..., str] # llm.complete
     params: dict
     output_dir: Path
+    variants: dict[str, str] = field(default_factory=dict)
 
 
 _REGISTRY: dict[str, Callable[[Context], str]] = {}
@@ -94,7 +96,7 @@ def list_dashboards() -> list[str]:
 def generate_dashboard(name: str, conn: str | None = None, params: dict | None = None,
                        contour: str | None = None, verbose: bool = True,
                        show_sql: bool = False, show_llm: bool = False,
-                       llm_opts: dict | None = None) -> str:
+                       llm_opts: dict | None = None, *, stable_names: bool = False) -> str:
     """Сгенерировать дэш по имени. Возвращает путь к .html.
 
     conn     — SQLAlchemy URL (если не задан, берётся из .env UZP_DB_URL).
@@ -105,6 +107,7 @@ def generate_dashboard(name: str, conn: str | None = None, params: dict | None =
     show_llm — дополнительно печатать текст запросов/ответов LLM.
     llm_opts — настройки вызова LLM: {"max_tokens": 4000, "extra": {...},
                "timeout": (10, 120)}. Полные логи всегда пишутся в output/llm_logs/.
+    stable_names — обновлять файлы по постоянным именам без даты в имени.
     """
     if name in _DISABLED:
         raise ValueError(f"Сборка отчёта {name} временно отключена.")
@@ -140,8 +143,17 @@ def generate_dashboard(name: str, conn: str | None = None, params: dict | None =
 
     html = _REGISTRY[name](ctx)
 
-    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    out = config.OUTPUT_DIR / f"{name}_{ts}.html"
-    out.write_text(html, encoding="utf-8")
-    progress.done(f"Готово: {out}")
+    suffix = "" if stable_names else datetime.now().strftime("_%Y%m%d_%H%M%S")
+    out = config.OUTPUT_DIR / f"{name}{suffix}.html"
+    outputs = {out: html}
+    for variant, content in ctx.variants.items():
+        outputs[config.OUTPUT_DIR / f"{name}_{variant}{suffix}.html"] = content
+    for path, content in outputs.items():
+        temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+        try:
+            temporary.write_text(content, encoding="utf-8")
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+        progress.done(f"Готово: {path} ({path.stat().st_size / 1024:,.0f} КБ)")
     return str(out)

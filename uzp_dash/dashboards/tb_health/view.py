@@ -22,6 +22,7 @@ from ...render import veil
 from ... import progress
 from . import analyze, bank, outflow_view, prompts, queries, segments, snapshot, visual
 from .compact import compact_report
+from .no_exports import without_exports
 from .card_templates import share_cards
 from .freshness import orgs_snapshot
 
@@ -301,6 +302,9 @@ def build(ctx: Context) -> str:
               f'<script>{_asset("tour.js.txt")}</script>'
               f'{_WHATS_NEW_JS}'),
     )
+    if ctx.params.get("include_no_exports"):
+        ctx.variants["no_exports"] = compact_report(
+            share_cards(without_exports(html)), f"{TITLE} · без выгрузок")
     return compact_report(share_cards(html), TITLE)
 
 
@@ -4634,7 +4638,7 @@ def _cell_dialog() -> str:
 # разбор до организации в разметку не едет: он нужен в работе, а не в чтении, и
 # берётся из того же словаря, что и раскрытие ячейки (см. `_cell_data`).
 _MX_JS = """
-<script>
+<script id="portfolio-matrix-export">
 (function(){
   /* таблицу из разметки читаем как есть: на экране и в книге одни и те же числа */
   function domRows(t){
@@ -4858,7 +4862,7 @@ function prepareGosb(dialog){
   dialog.querySelector('.gd-sheet').insertAdjacentHTML('beforeend', parts.join(''));
   if(window.fillPortfolioLabels) window.fillPortfolioLabels(dialog);
   initOutflowTabs(dialog);
-  window.addPortfolioExports(dialog);
+  window.addPortfolioExports?.(dialog);
   delete cards[dialog.id];
 }
 function gdOpen(id){
@@ -5039,6 +5043,7 @@ function pdfFit(root){
 }
 
 function exportCardPdf(uid){
+  if(document.body.hasAttribute("data-no-exports")) return;
   var main = document.getElementById('gd-' + uid);
   var root = document.getElementById('print-root');
   if(!main || !root) return;
@@ -5078,6 +5083,7 @@ function exportCardPdf(uid){
    «Управление портфелем» вообще вынесено из уровня в отдельное окно mgmt-lvl-N.
    Поэтому клон собирается из ОБОИХ мест и приводится к раскрытому виду. */
 function exportLevelPdf(idx){
+  if(document.body.hasAttribute("data-no-exports")) return;
   var lvl = document.getElementById('lvl-' + idx);
   var root = document.getElementById('print-root');
   if(!lvl || !root) return;
@@ -5165,7 +5171,7 @@ window.addEventListener('afterprint', function(){
 # Windows, и «экспорт в Excel» у половины читателей открывался бы одной колонкой
 # с кракозябрами.
 _XLS_JS = """
-<script>
+<script id="portfolio-xlsx">
 (function(){
   var CRC = (function(){
     var t = new Uint32Array(256), c, n, k;
