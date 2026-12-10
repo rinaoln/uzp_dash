@@ -21,6 +21,44 @@ def _signed(value):
     return ("+" if value >= 0 else "−") + C.fmt_num(abs(value))
 
 
+def _forecast_change(a, idx):
+    history = getattr(a, "wow", None) or {}
+    delta = history.get("rcp")
+    if not delta:
+        return ('<aside class="pd-forecast-change"><strong>Изменение прогноза</strong>'
+                '<span>Нет сопоставимого снимка за другую дату этого прогнозного месяца</span></aside>')
+
+    def metric(label, value, unit, digits=0, direction=1):
+        if value is None:
+            return f'<span>{label} <b>—</b></span>'
+        number = round(value, digits)
+        tone = _tone(number * direction) if number and direction else ""
+        sign = "+" if number > 0 else "−" if number < 0 else ""
+        return (f'<span>{label} <b class="{tone}">{sign}{C.fmt_num(abs(number), digits=digits)} '
+                f'{unit}</b></span>')
+
+    cards = a.gosb_cards or []
+    changes = history.get("units", {})
+    worst = max(cards, key=lambda c: changes.get(c["gosb_id"], {}).get("gap") or 0, default=None)
+    focus = ""
+    if worst:
+        gap = changes.get(worst["gosb_id"], {}).get("gap") or 0
+        if gap >= 1:
+            name = C.esc(worst["gosb_name"])
+            focus = (f'<span>Наибольший рост GAP · '
+                     f'<button type="button" class="pd-link" data-pd-dialog="{idx}-{C.esc(worst["gosb_id"])}">'
+                     f'{name}</button> <b class="negative">{_signed(gap)} ФЛ</b></span>')
+    return (
+        '<aside class="pd-forecast-change">'
+        f'<strong>Изменение прогноза к {C.esc(history["full"])}</strong>'
+        + metric("Прогноз", delta["fc"], "ФЛ")
+        + (metric("План", delta["plan"], "ФЛ", direction=0) if abs(delta["plan"]) >= 0.5 else "")
+        + metric("GAP до плана", delta["gap"], "ФЛ", direction=-1)
+        + metric("Выполнение", delta["exec"] * 100 if delta["exec_comparable"] else None, "п. п.", 1)
+        + focus + '</aside>'
+    )
+
+
 def _link(idx, section, label, titles):
     if not titles.get(section):
         return ""
@@ -184,7 +222,8 @@ def overview(a, idx, titles, roll, concentration, asks, health=""):
           '<h3>Потенциал роста</h3><span class="pd-reserve-icon" aria-hidden="true">↗</span></div>'
         f'<div class="pd-number">{potential}<small>ФЛ</small></div>'
         f'<div class="pd-metric-foot"><span>{potential_count}</span>'
-        + _link(idx, "orgs", "Открыть", titles) + '</div></article></div>' + attention
+        + _link(idx, "orgs", "Открыть", titles) + '</div></article></div>'
+        + _forecast_change(a, idx) + attention
         + '<article class="pd-actions"><div class="pd-panel-title">'
           '<h3>В работе руководителя</h3></div>'
         + ("".join(tasks) or '<p class="pd-empty">Дополнительных действий по текущим данным нет.</p>')

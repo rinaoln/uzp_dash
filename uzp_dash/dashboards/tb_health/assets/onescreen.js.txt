@@ -419,7 +419,7 @@
     // Держим связанные показатели вместе. Делим группу по карточкам,
     // только если она сама выше доступного места.
     const groups = [
-      ['Показатели','.pd-detail-guide,.pd-metrics>.pd-metric'],
+      ['Показатели','.pd-detail-guide,.pd-metrics>.pd-metric,.pd-forecast-change'],
       ['Задачи','.pd-attention,.pd-actions>.pd-task,.pd-actions>.pd-empty'],
       ['Здоровье портфеля','.hx-i'],
       ['Сценарий','.chn-i,.pd-health>.source-note'],

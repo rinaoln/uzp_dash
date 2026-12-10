@@ -170,11 +170,16 @@ def compare(base: dict | None, a) -> dict:
         was = prev_units.get(str(c["gosb_id"]))
         if not was:
             continue
+        previous_plan = float(was.get("plan") or 0)
+        current_plan = float(c["plan"])
+        previous_gap = max(0, previous_plan - float(was.get("fc") or 0))
+        current_gap = max(0, current_plan - float(c["forecast"]))
         out["units"][c["gosb_id"]] = {
             "was": float(was.get("fc") or 0),
             "fc": float(c["forecast"]) - float(was.get("fc") or 0),
             "plan": float(c["plan"]) - float(was.get("plan") or 0),
             "exec": float(c["exec"] or 0) - float(was.get("exec") or 0),
+            "gap": current_gap - previous_gap if previous_plan > 0 and current_plan > 0 else None,
         }
     return out
 
@@ -182,6 +187,14 @@ def compare(base: dict | None, a) -> dict:
 def _delta(was: dict | None, now: dict | None) -> dict | None:
     if not was or not now:
         return None
-    return {"fc": float(now.get("fact") or 0) - float(was.get("fc") or 0),
-            "plan": float(now.get("plan") or 0) - float(was.get("plan") or 0),
-            "exec": float(now.get("exec") or 0) - float(was.get("exec") or 0)}
+    before_plan, after_plan = (float(row.get("plan") or 0) for row in (was, now))
+    before_fc, after_fc = float(was.get("fc") or 0), float(now.get("fact") or 0)
+    return {
+        "fc": after_fc - before_fc,
+        "plan": after_plan - before_plan,
+        "exec": float(now.get("exec") or 0) - float(was.get("exec") or 0),
+        "gap": (max(0, after_plan - after_fc) - max(0, before_plan - before_fc)
+                if before_plan > 0 and after_plan > 0 else None),
+        "exec_comparable": before_plan > 0 and after_plan > 0
+                           and now.get("exec") is not None,
+    }
