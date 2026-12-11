@@ -101,7 +101,7 @@ def _help_bar() -> str:
 # ux.js не должна оставить документ под маской навсегда.
 #
 # Не даём исходному help.js открыть первый шаг раньше настройки навигации.
-# После завершения раскладки _WHATS_NEW_JS открывает сразу «Что нового» при
+# После завершения раскладки _HELP_STARTUP_JS открывает первый шаг при
 # каждом открытии HTML, независимо от прежней отметки в localStorage.
 _BOOT_JS = (
     '<script>document.documentElement.classList.add("js-boot");'
@@ -300,7 +300,7 @@ def build(ctx: Context) -> str:
               # подсказки-тур по главному экрану и странице ГОСБ — последним:
               # подсвечивает блоки уже в итоговой раскладке
               f'<script>{_asset("tour.js.txt")}</script>'
-              f'{_WHATS_NEW_JS}'),
+              f'{_HELP_STARTUP_JS}'),
     )
     if ctx.params.get("include_no_exports"):
         ctx.variants["no_exports"] = compact_report(
@@ -3978,7 +3978,7 @@ def _tb_portfolio_dialog(sb: analyze.Analysis, preps: list, b: bank.Bank) -> str
 #
 # Скрипт ОБОРАЧИВАЕТ hlpOpen из help.js.txt (файл дизайнера, его не трогаем) — так
 # каждое открытие инструкции начинается с первого шага, а не с того, на котором её
-# закрыли в прошлый раз. Автопоказ «Что нового» выполняется отдельно, после
+# закрыли в прошлый раз. Автопоказ выполняется отдельно, после
 # настройки шагов и оформления.
 _HELP_STEPS_JS = """
 <script>
@@ -4048,12 +4048,11 @@ _HELP_STEPS_JS = """
 </script>
 """
 
-# Автопоказ только после подготовки шагов и оформления. Ручная кнопка «?»
-# по-прежнему открывает первый шаг инструкции; при загрузке нужен последний.
-_WHATS_NEW_JS = """
-<script id="tb-whats-new-startup">
+# Автопоказ после подготовки шагов и оформления.
+_HELP_STARTUP_JS = """
+<script id="tb-help-startup">
 (function(){
-  if(typeof window.hlpOpenStep === 'function') window.hlpOpenStep(-1);
+  if(typeof window.hlpOpen === 'function') window.hlpOpen();
 })();
 </script>
 """
@@ -5777,7 +5776,11 @@ def _flow_section(a: analyze.Analysis, idx: int = 0) -> str:
     """
     f = a.flow or {}
     if not f.get("base"):
-        return ""
+        return C.section(
+            "Переток ФЛ",
+            '<p class="source-note is-stale" role="status">Нет данных, ожидаем 16.12</p>',
+            eyebrow="Движение получателей",
+        )
     left, came, base = f["left"], f["came"], f["base"]
     net = f["net"]
     sign = "+" if net > 0 else ("−" if net < 0 else "")
