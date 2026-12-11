@@ -101,7 +101,7 @@ def _help_bar() -> str:
 # ux.js не должна оставить документ под маской навсегда.
 #
 # Не даём исходному help.js открыть первый шаг раньше настройки навигации.
-# После завершения раскладки _HELP_STARTUP_JS открывает первый шаг при
+# После завершения раскладки _WHATS_NEW_JS открывает сразу «Что нового» при
 # каждом открытии HTML, независимо от прежней отметки в localStorage.
 _BOOT_JS = (
     '<script>document.documentElement.classList.add("js-boot");'
@@ -300,7 +300,7 @@ def build(ctx: Context) -> str:
               # подсказки-тур по главному экрану и странице ГОСБ — последним:
               # подсвечивает блоки уже в итоговой раскладке
               f'<script>{_asset("tour.js.txt")}</script>'
-              f'{_HELP_STARTUP_JS}'),
+              f'{_WHATS_NEW_JS}'),
     )
     if ctx.params.get("include_no_exports"):
         ctx.variants["no_exports"] = compact_report(
@@ -373,8 +373,6 @@ def _level_body(a: analyze.Analysis, story: dict, idx: int) -> str:
         ("trend", _trend_section(a, idx)),
     ]
     secs = [(key, html) for key, html in secs if html]
-    secs = [(key, html.replace('</h2>', '</h2>' + _orgs_source_note(a), 1)
-             if key == "orgs" else html) for key, html in secs]
     titles = {k: _sec_title(h) for k, h in secs}
     health = _health_block(a, idx, titles) + _chain_block(a, idx, titles)
     return (
@@ -2218,9 +2216,6 @@ def _structure_section(a: analyze.Analysis, idx: int = 0) -> str:
         lead = ('<p class="gd-note">Состав портфеля по организациям за выбранный '
                 'месяц не рассчитан. Ниже показаны доступные разрезы по физлицам '
                 'из ведомостей.</p>')
-    if st.get("n_org") is not None:
-        lead = _orgs_source_note(a) + lead
-
     inds = _ind_block(st, idx)
 
     depth_rows = [[C.esc(x["name"]), C.fmt_num(x["n"]), C.fmt_num(x["fl"]),
@@ -2346,8 +2341,6 @@ def _matrix(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> str:
     cell_meta = _cell_meta(a)
     if not cell_meta["available"]:
         hint += f'<p class="gd-note">{C.esc(cell_meta["reason"])}</p>'
-    else:
-        hint += _orgs_source_note(a, "tb" if a.level == "sb" else "gosb", yoy=True)
     heat = C.card(
         '<h3>Прогноз выполнения плана по получателям, %</h3>' + hint
         + C.heat_matrix(rows_id_label, segs, cells, unit_head=a.unit_label,
@@ -3978,7 +3971,7 @@ def _tb_portfolio_dialog(sb: analyze.Analysis, preps: list, b: bank.Bank) -> str
 #
 # Скрипт ОБОРАЧИВАЕТ hlpOpen из help.js.txt (файл дизайнера, его не трогаем) — так
 # каждое открытие инструкции начинается с первого шага, а не с того, на котором её
-# закрыли в прошлый раз. Автопоказ выполняется отдельно, после
+# закрыли в прошлый раз. Автопоказ «Что нового» выполняется отдельно, после
 # настройки шагов и оформления.
 _HELP_STEPS_JS = """
 <script>
@@ -4048,11 +4041,12 @@ _HELP_STEPS_JS = """
 </script>
 """
 
-# Автопоказ после подготовки шагов и оформления.
-_HELP_STARTUP_JS = """
-<script id="tb-help-startup">
+# Автопоказ только после подготовки шагов и оформления. Ручная кнопка «?»
+# по-прежнему открывает первый шаг инструкции; при загрузке нужен последний.
+_WHATS_NEW_JS = """
+<script id="tb-whats-new-startup">
 (function(){
-  if(typeof window.hlpOpen === 'function') window.hlpOpen();
+  if(typeof window.hlpOpenStep === 'function') window.hlpOpenStep(-1);
 })();
 </script>
 """
@@ -5776,11 +5770,7 @@ def _flow_section(a: analyze.Analysis, idx: int = 0) -> str:
     """
     f = a.flow or {}
     if not f.get("base"):
-        return C.section(
-            "Переток ФЛ",
-            '<p class="source-note is-stale" role="status">Нет данных, ожидаем 16.12</p>',
-            eyebrow="Движение получателей",
-        )
+        return ""
     left, came, base = f["left"], f["came"], f["base"]
     net = f["net"]
     sign = "+" if net > 0 else ("−" if net < 0 else "")

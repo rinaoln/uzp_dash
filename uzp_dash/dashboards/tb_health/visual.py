@@ -198,15 +198,13 @@ def overview(a, idx, titles, roll, concentration, asks, health=""):
     potential = '+' + C.fmt_num(roll["fl_need"]) if source["available"] else "—"
     potential_count = (C.fmt_num(roll["k"]) + ' организаций'
                        if source["available"] else 'Данные недоступны')
-    source_class = " is-stale" if source["stale"] or not source["available"] else ""
     health = (health.replace('<span class="hx-eyebrow">Здоровье портфеля</span>',
                              '<h2>Здоровье портфеля</h2>')
               .replace('<span class="hx-eyebrow">Цепочка решения</span>',
                        '<h3>Сценарий достижения плана</h3>'))
     health_panel = ('<section class="pd-health" '
                     'aria-label="Здоровье портфеля и сценарий достижения плана">'
-                    + health + f'<p class="source-note{source_class}">'
-                    + C.esc(source["note"]) + '</p></section>') if health else ""
+                    + health + '</section>') if health else ""
     return (
         f'<div class="pd-overview" data-pd-index="{idx}" '
         f'data-closed="{C.esc(dates.get("closed_label", ""))}">'

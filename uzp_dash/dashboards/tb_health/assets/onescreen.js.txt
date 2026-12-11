@@ -423,7 +423,7 @@
       ['Показатели','.pd-detail-guide,.pd-metrics>.pd-metric,.pd-forecast-change'],
       ['Задачи','.pd-attention,.pd-actions>.pd-task,.pd-actions>.pd-empty'],
       ['Здоровье портфеля','.hx-i'],
-      ['Сценарий','.chn-i,.pd-health>.source-note'],
+      ['Сценарий','.chn-i'],
       ['Динамика','.pd-trend'],
       ['Подразделения','.pd-ranking'],
       ['Отток','.pd-loss'],
