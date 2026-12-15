@@ -1,65 +1,51 @@
-"""Снимок чисел отчёта — под сравнение «неделя к неделе».
+"""Сравнение прогноза за неделю по снимкам в output/snapshots.
 
-ПОЧЕМУ СНИМОК, А НЕ ЗАПРОС. Витрина метрик хранит только МЕСЯЦЫ: period_type
-принимает значения m / q / qtd / y / ytd, недельного грейна в ней нет, и строки
-за «неделю назад» не существует. Прогноз при этом пересчитывается постоянно, и
-разница между тем, что витрина показывала неделю назад и показывает сейчас, —
-это разница между ДВУМЯ СБОРКАМИ отчёта. Поэтому каждая сборка кладёт рядом с
-HTML свой снимок, а следующая читает самый подходящий из предыдущих.
-
-Снимок маленький (план, прогноз и выполнение по уровню и по каждой единице) и
-лежит в output/snapshots. Отчёт от него не зависит: нет снимков — просто нет
-строки сравнения, всё остальное собирается как обычно.
-
-Сравниваются только сборки на ОДИН И ТОТ ЖЕ прогнозный месяц. Прогноз на август
-и прогноз на июль — разные величины, и вычитать их друг из друга нельзя.
+Доступная витрина отдаёт прогноз на месяц. Для сравнения берём последнее
+сохранённое значение за 7–8 календарных дней назад по Москве на тот же
+прогнозный месяц. Без такого снимка плашка сравнения скрыта.
 """
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import date, datetime, timedelta
+from itertools import chain
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from ... import progress
 
 DIR_NAME = "snapshots"
-# Сколько дней назад ищем базовую сборку. Отчёт собирают чаще раза в неделю,
-# поэтому берём самый свежий снимок, которому уже есть столько дней, — иначе
-# «неделя к неделе» считалась бы к утренней сборке того же дня.
-BASE_MIN_AGE_DAYS = 5
-# Старые снимки не копим: сравнение смотрит на неделю назад, а не на историю.
-KEEP_LAST = 30
+MOSCOW = ZoneInfo("Europe/Moscow")
+KEEP_DAYS = 30
 
 
 def _dir(output_dir) -> Path:
     return Path(output_dir) / DIR_NAME
 
 
-def save(output_dir, ref_cur: str, levels: list) -> Path | None:
+def save(output_dir, ref_cur: str, levels: list, captured_at: datetime) -> Path | None:
     """Записать снимок текущей сборки. `levels` — список объектов Analysis."""
     data = {
-        "built_at": datetime.now().isoformat(timespec="seconds"),
+        "built_at": captured_at.isoformat(),
         "ref_cur": str(ref_cur),
-        # ЧТО ИМЕННО ЛЕЖИТ В СНИМКЕ. Сравнение неделя к неделе идёт по ПРОГНОЗУ:
+        # ЧТО ИМЕННО ЛЕЖИТ В СНИМКЕ. Сравнение за неделю идёт по ПРОГНОЗУ:
         # и в этой сборке, и в базовой берётся prediction_amt витрины на один и
         # тот же месяц. Факт закрытого месяца в снимок не попадает намеренно — он
-        # за неделю не меняется, и дельта по нему всегда была бы нулевой.
+        # после закрытия не меняется, и дельта по нему была бы нулевой.
         "source": "uzp_dwh_metrics.prediction_amt",
         "levels": {str(a.tb_id): _level_snap(a) for a in levels},
     }
     d = _dir(output_dir)
     try:
         d.mkdir(parents=True, exist_ok=True)
-        path = d / f"tb_health_{datetime.now():%Y%m%d_%H%M%S}.json"
+        path = d / f"tb_health_{captured_at:%Y%m%d_%H%M%S_%f}.json"
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     except OSError as e:
         # снимок — служебный файл, из-за него отчёт падать не должен
-        progress.done(f"Снимок сборки не сохранён ({e}) — сравнение неделя "
-                      f"к неделе в следующем отчёте не построится")
+        progress.done(f"Снимок прогноза для сравнения за неделю не сохранён ({e})")
         return None
     _rotate(d)
-    progress.done(f"Снимок сборки сохранён: {path.name} — от него следующий отчёт "
-                  f"посчитает динамику неделя к неделе")
+    progress.done(f"Снимок прогноза сохранён: {path.name}")
     return path
 
 
@@ -89,62 +75,46 @@ def _mk(v: dict) -> dict:
 
 
 def _rotate(d: Path) -> None:
-    files = sorted(d.glob("tb_health_*.json"))
-    for f in files[:-KEEP_LAST]:
+    files = list(d.glob("tb_health_*.json"))
+    recent_days = set(sorted({f.name.split("_")[2] for f in files})[-KEEP_DAYS:])
+    for f in files:
+        if f.name.split("_")[2] in recent_days:
+            continue
         try:
             f.unlink()
         except OSError:
             pass
 
 
-def load_base(output_dir, ref_cur: str) -> dict | None:
-    """Базовая сборка для сравнения: самая свежая из достаточно старых.
-
-    Правило отбора: тот же прогнозный месяц, ДРУГОЙ календарный день и возраст
-    не меньше BASE_MIN_AGE_DAYS. Если снимков нужного возраста нет, берём самый
-    свежий из оставшихся: сравнить с позавчерашней сборкой и честно подписать её
-    дату полезнее, чем не показать динамику вовсе.
-
-    Сборки ТОГО ЖЕ ДНЯ базой не считаются намеренно. Отчёт часто пересобирают
-    подряд — после правки текста, после перезапуска, — и сравнение с собственной
-    утренней сборкой давало бы строку «без изменений» на каждой карточке: она
-    выглядит поломкой, хотя говорит лишь о том, что данные за час не поменялись.
-    """
-    d = _dir(output_dir)
-    if not d.exists():
-        return None
-    snaps = []
-    for f in sorted(d.glob("tb_health_*.json")):
+def load_base(output_dir, ref_cur: str, report_date: date) -> dict | None:
+    """Последний снимок за 7–8 дней назад для того же прогнозного месяца."""
+    targets = {report_date - timedelta(days=age) for age in (7, 8)}
+    folder = _dir(output_dir)
+    candidates = chain.from_iterable(
+        folder.glob(f"tb_health_{target:%Y%m%d}_*.json") for target in targets
+    )
+    base = None
+    for f in candidates:
         try:
             data = json.loads(f.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or str(data.get("ref_cur")) != str(ref_cur):
+                continue
+            built = datetime.fromisoformat(str(data.get("built_at")))
         except (OSError, ValueError):
             continue
-        if str(data.get("ref_cur")) != str(ref_cur):
-            continue
-        try:
-            built = datetime.fromisoformat(str(data.get("built_at")))
-        except ValueError:
-            continue
-        data["_built"] = built
-        snaps.append(data)
-    now = datetime.now()
-    snaps = [s for s in snaps if s["_built"].date() < now.date()]
-    if not snaps:
-        return None
-    aged = [s for s in snaps if (now - s["_built"]).total_seconds()
-            >= BASE_MIN_AGE_DAYS * 86400]
-    base = aged[-1] if aged else snaps[-1]
-    days = max(0, int((now - base["_built"]).total_seconds() // 86400))
-    progress.done(f"Динамика неделя к неделе считается к сборке от "
-                  f"{base['_built']:%d.%m.%Y %H:%M} ({days} дн. назад)")
+        # Ранее пром сохранял локальное время без указания пояса.
+        built = built.astimezone(MOSCOW) if built.tzinfo else built.replace(tzinfo=MOSCOW)
+        if built.date() in targets and (base is None or built > base["_built"]):
+            data["_built"] = built
+            base = data
     return base
 
 
 def compare(base: dict | None, a) -> dict:
     """Что изменилось в этом уровне со времён базовой сборки.
 
-    Возвращает пустой словарь, если сравнивать не с чем: тогда отчёт просто не
-    рисует строку динамики, а в плашке прогноза стоит пояснение, почему её нет.
+    Возвращает пустой словарь, если сравнивать не с чем: тогда отчёт скрывает
+    плашку и строки динамики.
     """
     if not base:
         return {}
@@ -159,8 +129,6 @@ def compare(base: dict | None, a) -> dict:
         "was": {"rcp": float((lvl.get("rcp") or {}).get("fc") or 0),
                 "fot": float((lvl.get("fot") or {}).get("fc") or 0)},
         "full": f"{built:%d.%m.%Y}" if built else "",
-        "days": (max(0, int((datetime.now() - built).total_seconds() // 86400))
-                 if built else None),
         "rcp": _delta(lvl.get("rcp"), (a.verdict or {}).get("rcp")),
         "fot": _delta(lvl.get("fot"), (a.verdict or {}).get("fot")),
         "units": {},

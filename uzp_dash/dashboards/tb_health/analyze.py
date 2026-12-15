@@ -125,7 +125,7 @@ class Analysis:
     # открывается кликом по ячейке матрицы
     cell_top: dict = field(default_factory=dict)
     ranks: dict = field(default_factory=dict)        # единица -> (ранг, всего ТБ)
-    wow: dict = field(default_factory=dict)          # динамика к прошлой сборке
+    wow: dict = field(default_factory=dict)          # динамика за неделю
     structure: dict = field(default_factory=dict)    # состав портфеля, см. _structure
     trend_seg: dict = field(default_factory=dict)    # сегмент × месяц, год к году
     ref_stats: dict = field(default_factory=dict)    # пары до/после фильтра эталонной базы

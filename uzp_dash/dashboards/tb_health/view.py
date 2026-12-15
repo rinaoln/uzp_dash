@@ -165,6 +165,7 @@ def build(ctx: Context) -> str:
     # могут собрать дважды, и остатки прошлой сборки в нём не нужны
     _HELP_TEXTS.clear()
     _HID.clear()
+    captured_at = datetime.now(snapshot.MOSCOW)
     b = bank.load(ctx)
 
     # Порядок вкладок — алфавитный, и сортируется он здесь, а не полагается на
@@ -199,27 +200,20 @@ def build(ctx: Context) -> str:
     for c in sb.gosb_cards:
         c["lvl"] = lvl_of.get(c["gosb_id"])
 
-    # Динамика неделя к неделе. Недельного грейна в витрине нет (period_type —
-    # только m/q/qtd/y/ytd), поэтому сравнение идёт с ПРОШЛОЙ СБОРКОЙ отчёта:
-    # каждая сборка оставляет рядом с HTML снимок своих чисел. Подробнее — в
-    # snapshot.py. Отчёт от снимков не зависит: нет базы — нет строки сравнения.
     ref_cur = str(b.dates.get("ref_cur", sb.ref_date))
-    base = snapshot.load_base(ctx.output_dir, ref_cur)
+    base = snapshot.load_base(ctx.output_dir, ref_cur, captured_at.date())
     for a in [sb] + preps:
         a.wow = snapshot.compare(base, a)
     if sb.wow.get("rcp"):
-        # называем ОБА числа вслух: сравниваются прогнозы витрины на один и тот же
-        # месяц, и это должно быть видно в логе сборки, а не только в коде
         progress.done(
-            f"Динамика неделя к неделе — по прогнозу витрины на {ref_cur}: "
-            f"{sb.wow['was']['rcp']:,.0f} в сборке от {sb.wow['full']} → "
+            f"Изменение прогноза на {ref_cur} за неделю: "
+            f"{sb.wow['was']['rcp']:,.0f} на {sb.wow['full']} → "
             f"{sb.verdict['rcp']['fact']:,.0f} сейчас "
             f"({sb.wow['rcp']['fc']:+,.0f} ФЛ)".replace(",", " "))
-    if not base:
-        progress.done("Сравнивать неделя к неделе не с чем: снимков прошлых сборок "
-                      "на этот прогнозный месяц нет — в плашке прогноза об этом "
-                      "сказано прямо")
-    snapshot.save(ctx.output_dir, ref_cur, [sb] + preps)
+    else:
+        progress.done(f"Нет сопоставимого снимка прогноза на {ref_cur} "
+                      "за 7–8 дней назад")
+    snapshot.save(ctx.output_dir, ref_cur, [sb] + preps, captured_at)
 
     # Сводку в шаблоне «Портфель ФЛ_Summary ТБ» сборка БОЛЬШЕ НЕ ПИШЕТ: файл
     # рядом с отчётом никто не забирал, а на проме он стоил лишнего времени.
@@ -1240,7 +1234,7 @@ def _hero(a: analyze.Analysis, idx: int, titles: dict) -> str:
 # целиком не рисуется, если ни одно из её чисел не заполнилось.
 def _wow_num(delta: float, unit: str = "", digits: int = 0,
              eps: float = 0.5) -> str:
-    """Изменение величины к прошлой сборке: знак, цвет, единица.
+    """Изменение величины за неделю: знак, цвет, единица.
 
     Ноль в пределах округления — пусто: «+0 ФЛ» читалось бы как настоящее
     изменение на ноль, а «без изменений» — как сломанный расчёт.
@@ -1270,23 +1264,7 @@ def _wow_pp(delta: float | None) -> str:
 
 def _wow_chip(a: analyze.Analysis, key: str, unit: str, scale: float = 1.0,
               digits: int = 0, eps: float = 0.5) -> str:
-    """Изменение прогноза к прошлой сборке — ПРЯМО В СТРОКЕ показателя, сразу за
-    отклонением от плана.
-
-    Зачем здесь, а не только отдельной строкой ниже: отклонение от плана
-    отвечает «сколько не хватает», но не отвечает «идём мы к плану или от него».
-    Второй вопрос — первый, который задают по плашке, и ответ на него должен
-    стоять рядом с числом, а не абзацем ниже.
-
-    ПЕРИОД НАЗЫВАЕТСЯ ЧИСЛОМ ДНЕЙ, а не словом «неделя». Базовая сборка берётся
-    по правилу «самая свежая из достаточно старых» (см. snapshot.load_base), и
-    на деле ей бывает и пять дней, и девять: подписать такое «за неделю» —
-    значит соврать в обе стороны. Если возраст базы неизвестен, вместо периода
-    стоит её дата.
-
-    Разделитель « · » живёт ВНУТРИ приписки: без изменения приписки нет вовсе, и
-    висящая точка в конце строки не останется.
-    """
+    """Изменение прогноза за неделю в строке показателя."""
     w = a.wow or {}
     d = w.get(key) or {}
     if not d:
@@ -1294,33 +1272,17 @@ def _wow_chip(a: analyze.Analysis, key: str, unit: str, scale: float = 1.0,
     txt = _wow_num(float(d.get("fc") or 0) / scale, unit, digits, eps)
     if not txt:
         return ""
-    days = w.get("days")
-    period = (f"за {days} {C.plural(days, 'день', 'дня', 'дней')}" if days
-              else f"к сборке от {C.esc(w.get('full', ''))}")
     was = float((w.get("was") or {}).get(key) or 0) / scale
     now = float((a.verdict.get(key) or {}).get("fact") or 0) / scale
     tip = (f' title="прогноз на {C.esc((a.dates or {}).get("label", ""))}: '
-           f'{C.fmt_num(was, digits=digits)} {C.esc(unit)} в сборке от '
+           f'{C.fmt_num(was, digits=digits)} {C.esc(unit)} на '
            f'{C.esc(w.get("full", ""))} → {C.fmt_num(now, digits=digits)} '
            f'{C.esc(unit)} сейчас"')
-    return f'<span class="wow-i"{tip}> · {period} {txt}</span>'
+    return f'<span class="wow-i"{tip}> · за неделю {txt}</span>'
 
 
 def _wow_row(a: analyze.Analysis) -> str:
-    """Строка-основание под плашкой прогноза: с чем сравниваются приписки.
-
-    Сравнение идёт с прошлой СБОРКОЙ отчёта: в витрине недельного грейна нет
-    (см. snapshot.py). Поэтому дата базовой сборки и её возраст подписаны прямо
-    в строке — без них непонятно, за какой период показаны изменения.
-
-    ПРОГНОЗА В СТРОКЕ НЕТ НАМЕРЕННО: его изменение стоит выше, в самих строках
-    получателей и ФОТ (см. `_wow_chip`), и повторять его здесь — значит сказать
-    одно и то же дважды в трёх строках. Здесь остаётся то, чего в строках
-    показателей нет: менялись ли за это время план и выполнение.
-
-    Строка выводится ВСЕГДА, когда база есть, даже если ничего не изменилось:
-    она объясняет период у приписок выше. Нет базы — нет и строки.
-    """
+    """Дата сравнения и изменение плана и выполнения за неделю."""
     w = a.wow or {}
     if not w.get("rcp"):
         return ""
@@ -1332,12 +1294,9 @@ def _wow_row(a: analyze.Analysis) -> str:
     ex = _wow_pp(rcp.get("exec"))
     if ex:
         parts.append(f"выполнение {ex}")
-    days = w.get("days")
-    age = f" ({days} {C.plural(days, 'день', 'дня', 'дней')} назад)" if days else ""
     body = (": " + " · ".join(parts) if parts
             else " — план и выполнение не изменились")
-    return (f'<div class="row2 wow">Неделя к неделе, к сборке от '
-            f'{C.esc(w["full"])}{age}{body}</div>')
+    return f'<div class="row2 wow">За неделю (к {C.esc(w["full"])}){body}</div>'
 
 
 def _wow_unit(a: analyze.Analysis, unit_id: int, cls: str = "g-wow") -> str:
@@ -1355,9 +1314,9 @@ def _wow_unit(a: analyze.Analysis, unit_id: int, cls: str = "g-wow") -> str:
         parts.append(f"выполнение {ex}")
     if not parts:
         return ""
-    tip = (f' title="прогноз в сборке от {C.esc(w.get("full", ""))}: '
+    tip = (f' title="прогноз на {C.esc(w.get("full", ""))}: '
            f'{C.fmt_num(u["was"])} ФЛ"' if u.get("was") else "")
-    return (f'<div class="{cls}"{tip}>Неделя к неделе (к {C.esc(w.get("label", ""))}): '
+    return (f'<div class="{cls}"{tip}>За неделю (к {C.esc(w.get("label", ""))}) · '
             + " · ".join(parts) + '</div>')
 
 
@@ -3620,8 +3579,6 @@ def _problem_gosb(a: analyze.Analysis, ai: str | None = None, idx: int = 0) -> s
             + f'<div class="g-fc">{C.fmt_num(c["forecast"])} из '
               f'{C.fmt_num(c["plan"])} · {_delta_html(c["forecast"] - c["plan"], "ФЛ")}'
               f'</div>'
-            # куда сдвинулся прогноз этой единицы с прошлой сборки: по карточкам
-            # видно, где неделя что-то изменила, а где всё стоит на месте
             + _wow_unit(a, gid)
             + f'<div style="margin:2px 0 6px">{head_badge}</div>'
             + f'{seg_html}{do}{more}{drill}'

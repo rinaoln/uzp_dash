@@ -25,8 +25,7 @@ def _forecast_change(a, idx):
     history = getattr(a, "wow", None) or {}
     delta = history.get("rcp")
     if not delta:
-        return ('<aside class="pd-forecast-change"><strong>Изменение прогноза</strong>'
-                '<span>Нет сопоставимого снимка за другую дату этого прогнозного месяца</span></aside>')
+        return ""
 
     def metric(label, value, unit, digits=0, direction=1):
         if value is None:
@@ -50,7 +49,7 @@ def _forecast_change(a, idx):
                      f'{name}</button> <b class="negative">{_signed(gap)} ФЛ</b></span>')
     return (
         '<aside class="pd-forecast-change">'
-        f'<strong>Изменение прогноза к {C.esc(history["full"])}</strong>'
+        f'<strong>Изменение прогноза за неделю (к {C.esc(history["full"])})</strong>'
         + metric("Прогноз", delta["fc"], "ФЛ")
         + (metric("План", delta["plan"], "ФЛ", direction=0) if abs(delta["plan"]) >= 0.5 else "")
         + metric("GAP до плана", delta["gap"], "ФЛ", direction=-1)
