@@ -3942,17 +3942,24 @@ _HELP_STEPS_JS = """
   var count = document.getElementById('hlp-count');
   var body = dlg.querySelector('.hlp-body');
   var cur = 0;
+  var stepSelect = document.createElement('select');
+  stepSelect.className = 'hlp-step-select';
+  stepSelect.setAttribute('aria-label', 'Шаг инструкции');
+  stepSelect.addEventListener('change', function(){ show(stepSelect.selectedIndex); });
 
   steps.forEach(function(s, i){
+    var title = s.dataset.title || ('Шаг ' + (i + 1));
     var b = document.createElement('button');
     b.type = 'button';
     b.className = 'hlp-chip';
     b.setAttribute('role', 'tab');
     b.innerHTML = '<i>' + (i + 1) + '</i>';
-    b.appendChild(document.createTextNode(s.dataset.title || ('Шаг ' + (i + 1))));
+    b.appendChild(document.createTextNode(title));
     b.addEventListener('click', function(){ show(i); });
     if(rail) rail.appendChild(b);
+    stepSelect.add(new Option((i + 1) + ' · ' + title, String(i)));
   });
+  if(rail) rail.after(stepSelect);
 
   function show(i){
     cur = Math.max(0, Math.min(i, steps.length - 1));
@@ -3966,6 +3973,7 @@ _HELP_STEPS_JS = """
       if(on && on.scrollIntoView) on.scrollIntoView({block: 'nearest', inline: 'nearest'});
     }
     if(count) count.textContent = 'Шаг ' + (cur + 1) + ' из ' + steps.length;
+    stepSelect.selectedIndex = cur;
     if(prev) prev.disabled = (cur === 0);
     if(next) next.textContent = (cur === steps.length - 1) ? 'Понятно' : 'Далее →';
     if(body) body.scrollTop = 0;
@@ -3989,6 +3997,7 @@ _HELP_STEPS_JS = """
   };
 
   dlg.addEventListener('keydown', function(e){
+    if(e.target === stepSelect) return;
     if(e.key === 'ArrowRight'){ e.preventDefault(); show(cur + 1); }
     else if(e.key === 'ArrowLeft'){ e.preventDefault(); show(cur - 1); }
   });
