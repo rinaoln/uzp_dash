@@ -432,7 +432,9 @@ WHERE c.level_name = 'tb'
 # Закреплённый за организацией сотрудник — на грейне (ГОСБ, ИНН), по всему банку.
 #
 # Цепочка: закрепление (uzp_data_emp_epk_assignment) → ЕПК (uzp_data_epk_consolidation,
-# оттуда ИНН) → штатка (uzp_dwh_sap_staff_emp, оттуда ФИО по табельному).
+# оттуда ИНН). В синтетике дополнительно читаем ФИО из штатки.
+# В закрытом контуре uzp_dwh_mrm_sap_staff_emp не содержит ФИО: для закрепления
+# достаточно табельного номера из uzp_data_emp_epk_assignment.
 #
 # Берутся ДЕЙСТВУЮЩИЕ закрепления: end_dttm IS NULL. Заполненный end_dttm означает,
 # что закрепление уже закрыто, — по такому в отчёт приехало бы ФИО бывшего менеджера.
@@ -454,7 +456,7 @@ WHERE c.level_name = 'tb'
 # бывает пустым, и сортировка без фильтра вернула бы пустую строку вместо имени.
 ROLE_ATTACHED = 14            # role_id закрепления «за сотрудником ведётся клиент»
 
-ORG_MANAGER = """
+_ORG_MANAGER_BASE = """
 WITH gmap AS (""" + _GMAP + """),
 asg AS (
   SELECT g.new_gosb_id, a.epk_id, a.saphr_id, a.start_dttm
@@ -468,6 +470,16 @@ epk AS (
   WHERE inn IS NOT NULL
   GROUP BY epk_id
 ),
+pair AS (
+  SELECT a.new_gosb_id, e.inn, a.saphr_id,
+         row_number() OVER (PARTITION BY a.new_gosb_id, e.inn
+                            ORDER BY a.start_dttm DESC, a.saphr_id DESC) AS rn
+  FROM asg a
+  JOIN epk e ON e.epk_id = a.epk_id
+)
+"""
+
+ORG_MANAGER = _ORG_MANAGER_BASE + """,
 fio AS (
   SELECT saphr_id, fio FROM (
     SELECT s.saphr_id, s.fio,
@@ -476,17 +488,16 @@ fio AS (
     FROM {schema}.uzp_dwh_sap_staff_emp s
     WHERE s.fio IS NOT NULL
   ) t WHERE t.rn = 1
-),
-pair AS (
-  SELECT a.new_gosb_id, e.inn, a.saphr_id,
-         row_number() OVER (PARTITION BY a.new_gosb_id, e.inn
-                            ORDER BY a.start_dttm DESC, a.saphr_id DESC) AS rn
-  FROM asg a
-  JOIN epk e ON e.epk_id = a.epk_id
 )
 SELECT p.new_gosb_id, p.inn, p.saphr_id, f.fio
 FROM pair p
 LEFT JOIN fio f ON f.saphr_id = p.saphr_id
+WHERE p.rn = 1
+"""
+
+ORG_MANAGER_NO_FIO = _ORG_MANAGER_BASE + """
+SELECT p.new_gosb_id, p.inn, p.saphr_id, CAST(NULL AS text) AS fio
+FROM pair p
 WHERE p.rn = 1
 """
 

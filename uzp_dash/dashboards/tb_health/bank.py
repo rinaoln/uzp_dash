@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 import pandas as pd
 from sqlalchemy.exc import DBAPIError
 
-from ... import anonymize, progress
+from ... import anonymize, config, progress
 from ...db import execute, read_sql, session
 from . import forecast, outflows, queries as Q, segments, text_rules
 from .freshness import orgs_snapshot
@@ -187,9 +187,11 @@ def load(ctx) -> Bank:
 
     orgs = _merge_industry(e, orgs)
 
-    mgr = read_sql(e, Q.ORG_MANAGER, {"role": Q.ROLE_ATTACHED})
+    names_available = config.CONTOUR != "closed"
+    manager_query = Q.ORG_MANAGER if names_available else Q.ORG_MANAGER_NO_FIO
+    mgr = read_sql(e, manager_query, {"role": Q.ROLE_ATTACHED})
     orgs = _merge_manager(orgs, mgr)
-    orgs = _hide_emp_names(orgs, ctx.params or {})
+    orgs = _hide_emp_names(orgs, ctx.params or {}, names_available=names_available)
 
     progress.step("Активности воронки за 3 мес: агрегат по (ГОСБ, ИНН)")
     pf = {"ref_funnel": d["ref_funnel"], "funnel_from": d["funnel_from"],
@@ -1186,40 +1188,31 @@ def _merge_manager(orgs: pd.DataFrame, mgr: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def _hide_emp_names(orgs: pd.DataFrame, params: dict) -> pd.DataFrame:
-    """ФИО закреплённого сотрудника → табельный номер. ПО ЗАПРОСУ, не по умолчанию.
+def _hide_emp_names(orgs: pd.DataFrame, params: dict, *,
+                    names_available: bool = True) -> pd.DataFrame:
+    """Показать табельный номер при emp_names=False или отсутствии ФИО в источнике.
 
-    По умолчанию в отчёте стоят ИМЕНА — так было и так нужно для работы: строка
-    списка называет, с кем говорить об этой организации, и табельный номер этого
-    не заменяет.
-
-    Параметр emp_names=False меняет имена на табельные номера. Он нужен ровно для
-    одного случая: готовый файл уходит по почте, а почтовый фильтр блокирует
-    отправку из-за персональных данных. Тогда почтовая версия собирается с этим
-    параметром, а полная — обычным способом.
-
-    Пустое закрепление остаётся пустым: «закрепления нет» и «имя не показываем»
-    — разные вещи, и путать их в отчёте нельзя.
+    Пустое закрепление остаётся пустым.
     """
     if orgs is None or orgs.empty or "emp_fio" not in orgs:
         return orgs
-    if params.get("emp_names", True):
+    if names_available and params.get("emp_names", True):
         return orgs
     out = orgs.copy()
-    fio = out["emp_fio"].astype(str).str.strip()
+    fio = out["emp_fio"].fillna("").astype(str).str.strip()
     ids = out["emp_saphr_id"] if "emp_saphr_id" in out else None
     label = []
     for i, nm in enumerate(fio):
-        if not nm:
-            label.append("")
-            continue
         tab = None if ids is None else ids.iloc[i]
-        label.append(f"таб. {int(tab)}" if pd.notna(tab) else "закреплён")
+        label.append(f"таб. {int(tab)}" if pd.notna(tab) else ("закреплён" if nm else ""))
     out["emp_fio"] = label
-    n = int((fio != "").sum())
-    progress.done(f"По просьбе сборки (emp_names=False) ФИО заменены табельным "
-                  f"номером: {n} закреплений. Полная версия с именами собирается "
-                  f"без этого параметра")
+    n = sum(bool(value) for value in label)
+    if not names_available:
+        progress.warn(f"Промовая штатка не содержит ФИО. Показаны табельные "
+                      f"номера закреплённых сотрудников: {n} организаций")
+    else:
+        progress.done(f"По просьбе сборки (emp_names=False) показано "
+                      f"{n} закреплений по табельному номеру")
     return out
 
 
